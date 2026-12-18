@@ -59,6 +59,7 @@ export interface HeadlessCard {
   isInvincible?: boolean;
   hasTarkidosNullifyUsedThisRound?: boolean;
   isHeldForRound?: boolean;
+  pendingKaelarionEndOfRoundBuff?: boolean;
 }
 
 export function effectivePower(c: HeadlessCard, step: 'base' | 'flip' | 'battle' = 'base', isChampioningSeal = false): number {

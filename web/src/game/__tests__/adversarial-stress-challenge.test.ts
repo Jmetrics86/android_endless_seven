@@ -50,23 +50,19 @@ describe('Adversarial Stress Challenge — 0-Target Resolutions', () => {
     expect(harness.controller.enemyBattlefield[0]).toBeNull();
   });
 
-  it('Lord Alaric (Flip: champion) auto-resolves cleanly when 0 Champions exist in play', async () => {
+  it('Lord Alaric (Flip: creature) auto-resolves cleanly when 0 other creatures exist in play', async () => {
     const alaric = createCard('Lord Alaric', false);
-    const regularFoe = createCard('Tarkidos', true, { isChampion: false });
-    const regularAlly = createCard('Lucian Blackwood', false, { isChampion: false });
     ScenarioBuilder.create(harness)
       .withPlayerCard(0, alaric)
-      .withPlayerCard(1, regularAlly)
-      .withEnemyCard(0, regularFoe)
       .build();
 
-    // Trigger targeted ability with 0 champions in play
+    // Trigger targeted ability with 0 other creatures in play
     await expect(harness.abilityManager.handleTargetedAbility(alaric, false)).resolves.toBeUndefined();
     expect(harness.state.currentPhase).not.toBe(Phase.ABILITY_TARGETING);
     expect(alaric.data.isActivatingAbility).toBe(false);
   });
 
-  it('Lord Alaric (AI) does not crash or target allies when only allied Champion exists', async () => {
+  it('Lord Alaric (AI) does not crash or target allies when only allied Creature exists', async () => {
     const alaricAI = createCard('Lord Alaric', true);
     const alliedChamp = createCard('Dawn', true, { isChampion: true });
     ScenarioBuilder.create(harness)
@@ -74,23 +70,19 @@ describe('Adversarial Stress Challenge — 0-Target Resolutions', () => {
       .withEnemyCard(1, alliedChamp)
       .build();
 
-    // AI should not target allied champion
+    // AI should not target allied creature
     await expect(harness.abilityManager.handleTargetedAbility(alaricAI, true)).resolves.toBeUndefined();
     expect(harness.controller.enemyDeck.length).toBe(0);
     expect(harness.controller.enemyBattlefield[1]).toBe(alliedChamp);
   });
 
-  it('Kaelarion (Flip: creature_pv_lte_3) auto-resolves when only creatures with Power >= 4 exist', async () => {
+  it('Kaelarion (Flip: destroy any one Creature) auto-resolves when 0 other creatures exist in play', async () => {
     const kaelarion = createCard('Kaelarion', false); // Base power 4
-    const highPowerFoe = createCard('Metatron', true); // Base power 7
-    const highPowerAlly = createCard('Calmadious', false); // Base power 6
     ScenarioBuilder.create(harness)
       .withPlayerCard(0, kaelarion)
-      .withPlayerCard(1, highPowerAlly)
-      .withEnemyCard(0, highPowerFoe)
       .build();
 
-    // All available targets have power > 3
+    // No other creatures exist on board
     await expect(harness.abilityManager.handleTargetedAbility(kaelarion, false)).resolves.toBeUndefined();
     expect(harness.state.currentPhase).not.toBe(Phase.ABILITY_TARGETING);
     expect(kaelarion.data.isActivatingAbility).toBe(false);

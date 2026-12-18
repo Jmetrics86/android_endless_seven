@@ -83,7 +83,7 @@ describe('Challenger 2 (Round 2) — Empirical Verification Suite', () => {
 
       expect(harness.controller.seals[1].champion).toBeNull();
       expect(harness.controller.playerDeck.length).toBe(1);
-      expect(harness.controller.playerDeck[0].name).toBe('Bella');
+      expect(harness.controller.playerDeck[0].name).toBe('Bella Winterfang');
     });
 
     it('Bella auto-resolves cleanly when 0 creatures exist on any seals', async () => {
@@ -242,9 +242,9 @@ describe('Challenger 2 (Round 2) — Empirical Verification Suite', () => {
       expect(harness.controller.seals[0].alignment).toBe(Alignment.NEUTRAL);
     });
 
-    it('Step C Combat: Battle step bonuses apply during combat step (Luna +4 vs Elowen +2)', async () => {
-      const luna = createCard('Luna', false); // Base 2 + 4 battle = 6
-      const elowen = createCard('Elowen Thornver', true); // Base 3 + 2 battle = 5
+    it('Step C Combat: Battle step bonuses apply during combat step (Luna +3 vs Elowen +3)', async () => {
+      const luna = createCard('Luna', false); // Base 2 + 3 battle = 5
+      const elowen = createCard('Elowen Thornver', true); // Base 3 + 3 battle = 6
 
       ScenarioBuilder.create(harness)
         .withPlayerCard(0, luna)
@@ -254,15 +254,15 @@ describe('Challenger 2 (Round 2) — Empirical Verification Suite', () => {
       const lunaPower = CombatManager.getEffectivePower(luna, 'battle', false);
       const elowenPower = CombatManager.getEffectivePower(elowen, 'battle', false);
 
-      expect(lunaPower).toBe(6);
-      expect(elowenPower).toBe(5);
+      expect(lunaPower).toBe(5);
+      expect(elowenPower).toBe(6);
 
       await harness.phaseManager.resolveSeal(0);
 
-      // Luna defeats Elowen
-      expect(harness.controller.playerBattlefield[0]).toBe(luna);
-      expect(harness.controller.enemyBattlefield[0]).toBeNull();
-      expect(harness.controller.enemyGraveyard).toContain(elowen);
+      // Elowen (6) defeats Luna (5)
+      expect(harness.controller.enemyBattlefield[0]).toBe(elowen);
+      expect(harness.controller.playerBattlefield[0]).toBeNull();
+      expect(harness.controller.playerGraveyard).toContain(luna);
     });
 
     it('Tarkidos gains +2 battle bonus and +3 while championing a Seal (total 14 effective power)', () => {

@@ -4,6 +4,7 @@
  */
 
 import type { GameEndStats } from './achievements/types';
+import type { GlobalGameStats } from './services/gameRecordsApi';
 
 export enum Alignment {
   LIGHT = 'LIGHT',
@@ -59,6 +60,7 @@ export interface CardData {
   destroyAttackerEndOfRound?: boolean;
   hasWard?: boolean;
   boardPresencePowerMarkers?: number;
+  pendingKaelarionEndOfRoundBuff?: boolean;
 }
 
 export type CardDefinition = CardData;
@@ -146,6 +148,9 @@ export interface GameState {
   combatInterstitial?: CombatInterstitialState | null;
   slowMode: boolean;
   isResolutionPaused?: boolean;
+  currentGameId?: string;
+  globalStats?: GlobalGameStats | null;
+  gameRecordSyncStatus?: 'idle' | 'saving' | 'saved' | 'error';
 }
 
 export interface CombatInterstitialState {

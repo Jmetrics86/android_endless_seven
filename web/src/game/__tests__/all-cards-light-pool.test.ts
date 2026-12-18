@@ -468,10 +468,10 @@ describe('Light Pool — 21 Cards Test Matrix', () => {
 
   // 16. Luna
   describe('Card 16: Luna', () => {
-    it('has +4 Battle step bonus power (effective 6)', () => {
+    it('has +3 Battle step bonus power (effective 5)', () => {
       const luna = createCard('Luna', false);
-      expect(luna.data.battleStepBonusPower).toBe(4);
-      expect(CombatManager.getEffectivePower(luna, 'battle', false)).toBe(6);
+      expect(luna.data.battleStepBonusPower).toBe(3);
+      expect(CombatManager.getEffectivePower(luna, 'battle', false)).toBe(5);
     });
 
     it('Final Act moves from Limbo to Graveyard when nullifying undefended seal influence', () => {
@@ -488,13 +488,13 @@ describe('Light Pool — 21 Cards Test Matrix', () => {
 
   // 17. Varg Greyback
   describe('Card 17: Varg Greyback', () => {
-    it('has +5 Flip step bonus power (effective 8)', () => {
+    it('has +4 Flip step bonus power (effective 7)', () => {
       const varg = createCard('Varg Greyback', false);
-      expect(varg.data.flipStepBonusPower).toBe(5);
-      expect(CombatManager.getEffectivePower(varg, 'flip', false)).toBe(8);
+      expect(varg.data.flipStepBonusPower).toBe(4);
+      expect(CombatManager.getEffectivePower(varg, 'flip', false)).toBe(7);
     });
 
-    it('allocates Power Markers to creatures via allocateCounters', async () => {
+    it('allocates +1 Power Marker on up to 3 distinct creatures via allocateCounters', async () => {
       const varg = createCard('Varg Greyback', true);
       const target1 = createCard('Luna', true);
       const target2 = createCard('Fenris Lightfoot', true);
@@ -507,7 +507,10 @@ describe('Light Pool — 21 Cards Test Matrix', () => {
 
       await harness.abilityManager.allocateCounters(varg, true);
 
-      expect(target1.data.powerMarkers + target2.data.powerMarkers + varg.data.powerMarkers).toBe(4);
+      expect(varg.data.powerMarkers).toBe(1);
+      expect(target1.data.powerMarkers).toBe(1);
+      expect(target2.data.powerMarkers).toBe(1);
+      expect(target1.data.powerMarkers + target2.data.powerMarkers + varg.data.powerMarkers).toBe(3);
     });
   });
 
@@ -533,7 +536,7 @@ describe('Light Pool — 21 Cards Test Matrix', () => {
 
   // 19. Valtarious
   describe('Card 19: Valtarious', () => {
-    it('dynamically gains +2 per other Lycan in play', () => {
+    it('dynamically gains +2 per Lycan in play (including self)', () => {
       const val = createCard('Valtarious', false);
       const lycan1 = createCard('Luna', false);
       const lycan2 = createCard('Fenris Lightfoot', false);
@@ -545,9 +548,9 @@ describe('Light Pool — 21 Cards Test Matrix', () => {
         .build();
 
       harness.abilityManager.syncBoardPresencePowerMarkers();
-      // 2 other Lycans * 2 = 4
-      expect(val.data.boardPresencePowerMarkers).toBe(4);
-      expect(val.data.power + (val.data.boardPresencePowerMarkers ?? 0)).toBe(9);
+      // 3 Lycans in play (including self) * 2 = 6
+      expect(val.data.boardPresencePowerMarkers).toBe(6);
+      expect(val.data.power + (val.data.boardPresencePowerMarkers ?? 0)).toBe(11);
     });
 
     it('Final Act from Limbo gives target allied Lycan +3 Power Marker and moves to Graveyard', async () => {

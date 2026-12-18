@@ -17,6 +17,7 @@ import { EventLogPanel } from './components/EventLogPanel';
 import { RightSidebar } from './components/RightSidebar';
 import { AIAdvisorOverlay } from './components/AIAdvisorOverlay';
 import { evaluateBoardState, getStrategicRecommendation } from './game/AIEvaluationEngine';
+import { fetchGlobalGameStats, type GlobalGameStats } from './services/gameRecordsApi';
 
 function loadStoredTheme(): EnvironmentTheme {
   try {
@@ -41,6 +42,25 @@ export default function App() {
   const [activeView, setActiveView] = useState<'combat' | 'starting' | 'hand' | 'board'>('starting');
   const [aiEvalScore, setAiEvalScore] = useState(0);
   const [aiRecommendation, setAiRecommendation] = useState('');
+  const [globalStats, setGlobalStats] = useState<GlobalGameStats | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void fetchGlobalGameStats().then((stats) => {
+      if (mounted && stats) {
+        setGlobalStats(stats);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (gameState?.globalStats) {
+      setGlobalStats(gameState.globalStats);
+    }
+  }, [gameState?.globalStats]);
 
   useEffect(() => {
     if (gameState?.combatInterstitial) {
@@ -490,6 +510,47 @@ export default function App() {
                 onClick={() => handleSelectAlignment(Alignment.DARK)}
               />
             </div>
+
+            <div className="mt-8 w-full max-w-md rounded-lg border border-white/10 bg-black/50 backdrop-blur-sm px-4 py-3 text-center">
+              <div className="text-[0.58rem] uppercase tracking-[0.28em] text-gray-400 font-bold">
+                Global Cycle Record
+              </div>
+              {globalStats ? (
+                <>
+                  <div className="mt-2 grid grid-cols-4 gap-2 font-mono">
+                    <div className="rounded border border-[#00f2ff]/25 bg-[#00f2ff]/[0.05] py-1.5">
+                      <div className="text-lg font-bold text-[#00f2ff]">{globalStats.wins}</div>
+                      <div className="text-[0.5rem] uppercase tracking-wider text-gray-400">Wins</div>
+                    </div>
+                    <div className="rounded border border-[#ff0044]/25 bg-[#ff0044]/[0.05] py-1.5">
+                      <div className="text-lg font-bold text-[#ff0044]">{globalStats.losses}</div>
+                      <div className="text-[0.5rem] uppercase tracking-wider text-gray-400">Losses</div>
+                    </div>
+                    <div className="rounded border border-white/15 bg-white/[0.03] py-1.5">
+                      <div className="text-lg font-bold text-gray-200">{globalStats.draws}</div>
+                      <div className="text-[0.5rem] uppercase tracking-wider text-gray-400">Draws</div>
+                    </div>
+                    <div className="rounded border border-white/15 bg-white/[0.03] py-1.5">
+                      <div className="text-lg font-bold text-white">{globalStats.totalGames}</div>
+                      <div className="text-[0.5rem] uppercase tracking-wider text-gray-400">Games</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-center gap-4 text-[0.58rem] font-mono text-gray-400">
+                    <span className="text-[#00f2ff]/80">
+                      ☼ {globalStats.byAlignment.LIGHT.wins}W–{globalStats.byAlignment.LIGHT.losses}L–{globalStats.byAlignment.LIGHT.draws}D
+                    </span>
+                    <span className="text-gray-600">|</span>
+                    <span className="text-[#ff0044]/80">
+                      ☾ {globalStats.byAlignment.DARK.wins}W–{globalStats.byAlignment.DARK.losses}L–{globalStats.byAlignment.DARK.draws}D
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="mt-2 text-[0.62rem] font-mono text-gray-500">
+                  Connecting to match ledger...
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -523,7 +584,11 @@ export default function App() {
               <div className={`text-xl font-bold uppercase tracking-[0.4em] ${
                 gameState.gameOverResult === 'player' ? 'text-[#00f2ff]' : gameState.gameOverResult === 'enemy' ? 'text-[#ff0044]' : 'text-gray-400'
               }`}>
-                {gameState.gameOverResult}
+                {gameState.gameOverResult === 'player'
+                  ? 'VICTORY'
+                  : gameState.gameOverResult === 'enemy'
+                    ? 'DEFEAT'
+                    : 'DRAW'}
               </div>
               <p className="text-sm text-gray-500 mt-4 max-w-md mx-auto">{gameState.instructionText}</p>
             </header>
@@ -535,6 +600,8 @@ export default function App() {
                     result={gameState.gameOverResult}
                     gameOverStats={gameState.gameOverStats}
                     newThisSession={gameState.gameOverNewAchievements ?? []}
+                    globalStats={gameState.globalStats ?? globalStats}
+                    syncStatus={gameState.gameRecordSyncStatus}
                   />
                 )}
               </aside>
@@ -1019,10 +1086,10 @@ function CombatResolutionCard({
           return '⇄ Sulvian: Battled target placed on top of owner\'s deck.';
         }
         if (name === 'Valerius Nightshade') {
-          return '⚡ Valerius: Steals 1 Power from opponent before damage.';
+          return '⚡ Valerius: +3 Battle Power. Haste. Nullifies opponent\'s Flip ability.';
         }
-        if (name === 'Noble The Great') {
-          return '⚔ Noble: After victory, destroy another card/marker.';
+        if (name === 'Noble the Great' || name === 'Noble The Great') {
+          return '⚔ Noble: After victory, destroy another Creature or Marker type.';
         }
         if (card.cannotBattleOrBeBattled) {
           return 'Cannot battle or be battled.';
@@ -1030,19 +1097,22 @@ function CombatResolutionCard({
         return null;
       case 'done':
         if (name === 'Coal') {
-          return 'Limbo: Discard to block opponent ascension.';
+          return 'Limbo: Move to Graveyard to block opponent ascension.';
         }
         if (name === 'Karlyah') {
-          return 'Limbo: Discard to give killer +3 Weakness.';
+          return 'Limbo: Move to Graveyard to destroy a Creature that battled this turn.';
         }
         if (name === 'Tarkidos') {
-          return 'Limbo: Discard to Purify a Seal.';
+          return 'Limbo: Move to Graveyard to Purify a Seal without a Champion.';
         }
         if (name === 'Lucian Blackwood') {
           return 'Gains +2 Power Markers on victory.';
         }
         if (name === 'Umbarax') {
-          return 'Gains +2 Power Markers per Graveborn on victory.';
+          return 'Gains +2 Power Markers per other Graveborn on victory.';
+        }
+        if (name === 'Kaelarion') {
+          return 'Gains +2 Power Marker at end of round after Flip.';
         }
         if (card.isChampion || abilityLower.includes('champion.')) {
           return '👑 Champion: Eligible to claim the Seal.';

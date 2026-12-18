@@ -8,15 +8,25 @@ import { motion } from 'motion/react';
 import { ACHIEVEMENTS } from '../achievements/definitions';
 import { loadAchievementsProgress } from '../achievements/storage';
 import type { GameEndStats } from '../achievements/types';
+import type { GlobalGameStats } from '../services/gameRecordsApi';
 
 type Props = {
   result: 'player' | 'enemy' | 'draw';
   gameOverStats?: GameEndStats;
   newThisSession: string[];
+  globalStats?: GlobalGameStats | null;
+  syncStatus?: 'idle' | 'saving' | 'saved' | 'error';
   className?: string;
 };
 
-export function GameOverAchievements({ result, gameOverStats, newThisSession, className = '' }: Props) {
+export function GameOverAchievements({
+  result,
+  gameOverStats,
+  newThisSession,
+  globalStats = null,
+  syncStatus = 'idle',
+  className = '',
+}: Props) {
   const progress = useMemo(() => loadAchievementsProgress(), []);
   const newSet = useMemo(() => new Set(newThisSession), [newThisSession]);
   const unlockedSet = useMemo(() => new Set(progress.unlocked), [progress.unlocked]);
@@ -28,10 +38,33 @@ export function GameOverAchievements({ result, gameOverStats, newThisSession, cl
         ? 'The void remembers every fall — rise again.'
         : 'Balance is its own victory.';
 
+  const syncLabel =
+    syncStatus === 'saving'
+      ? 'Recording match...'
+      : syncStatus === 'saved'
+        ? 'Recorded on server'
+        : syncStatus === 'error'
+          ? 'Saved locally'
+          : null;
+
+  const syncBadgeClass =
+    syncStatus === 'saved'
+      ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+      : syncStatus === 'saving'
+        ? 'border-[#00f2ff]/35 bg-[#00f2ff]/10 text-[#00f2ff]'
+        : 'border-amber-400/30 bg-amber-500/10 text-amber-200/90';
+
   return (
     <div className={`flex flex-col min-h-0 h-full ${className}`}>
       <div className="shrink-0 border-b border-white/10 pb-2 mb-2">
-        <h2 className="text-[0.6rem] tracking-[0.3em] uppercase text-[#00f2ff]/90 font-bold">Achievements</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[0.6rem] tracking-[0.3em] uppercase text-[#00f2ff]/90 font-bold">Achievements</h2>
+          {syncLabel && (
+            <span className={`text-[0.46rem] uppercase tracking-wider px-1.5 py-0.5 rounded border font-mono ${syncBadgeClass}`}>
+              {syncLabel}
+            </span>
+          )}
+        </div>
         <p className="text-[0.58rem] text-gray-500 mt-0.5 leading-tight line-clamp-2">{subtitle}</p>
         <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-2 text-[0.52rem] text-gray-500 font-mono">
           {gameOverStats && (
@@ -48,9 +81,39 @@ export function GameOverAchievements({ result, gameOverStats, newThisSession, cl
           <span className="text-[#00f2ff]/70">
             Streak: <span className="text-white">{progress.winStreak}</span>W / <span className="text-white">{progress.loseStreak}</span>L
             {' · '}
-            Lifetime: <span className="text-white">{progress.lifetimeWins}</span>W / <span className="text-white">{progress.lifetimeLosses}</span>L / <span className="text-white">{progress.lifetimeGames}</span>G
+            Lifetime: <span className="text-white">{progress.lifetimeWins}</span>W / <span className="text-white">{progress.lifetimeLosses}</span>L / <span className="text-white">{progress.lifetimeDraws}</span>D / <span className="text-white">{progress.lifetimeGames}</span>G
           </span>
         </div>
+        {globalStats && (
+          <div className="mt-2 rounded border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.48rem] uppercase tracking-[0.2em] text-gray-400 font-bold">
+                Global Server Record
+              </span>
+              <span className="text-[0.48rem] font-mono text-gray-500">
+                {globalStats.totalGames} {globalStats.totalGames === 1 ? 'game' : 'games'}
+              </span>
+            </div>
+            <div className="mt-1 grid grid-cols-4 gap-1.5 text-center font-mono">
+              <div className="rounded bg-black/30 px-1 py-0.5 border border-[#00f2ff]/20">
+                <div className="text-[0.65rem] font-bold text-[#00f2ff]">{globalStats.wins}</div>
+                <div className="text-[0.44rem] uppercase tracking-wider text-gray-500">Wins</div>
+              </div>
+              <div className="rounded bg-black/30 px-1 py-0.5 border border-[#ff0044]/20">
+                <div className="text-[0.65rem] font-bold text-[#ff0044]">{globalStats.losses}</div>
+                <div className="text-[0.44rem] uppercase tracking-wider text-gray-500">Losses</div>
+              </div>
+              <div className="rounded bg-black/30 px-1 py-0.5 border border-white/10">
+                <div className="text-[0.65rem] font-bold text-gray-300">{globalStats.draws}</div>
+                <div className="text-[0.44rem] uppercase tracking-wider text-gray-500">Draws</div>
+              </div>
+              <div className="rounded bg-black/30 px-1 py-0.5 border border-white/10">
+                <div className="text-[0.65rem] font-bold text-white">{globalStats.winRate}%</div>
+                <div className="text-[0.44rem] uppercase tracking-wider text-gray-500">Win Rate</div>
+              </div>
+            </div>
+          </div>
+        )}
         <p className="text-[0.48rem] text-gray-600 uppercase tracking-wider mt-1.5 leading-tight">
           Saved in browser (cookie + backup)
         </p>

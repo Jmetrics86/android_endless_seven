@@ -623,11 +623,11 @@ export class HeadlessGameEngine {
     if (name === "Dawn") {
       // Board-presence Power Markers for Dawn (+2 per Oathbringer in play)
       // are managed dynamically via syncBoardPresencePowerMarkers() matching web AbilityManager.ts:385-388
-    } else if (name === "Bella") {
+    } else if (name === "Bella" || name === "Bella Winterfang") {
       const foes = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)]
         .filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy !== isEnemy);
       const champsOnSeals = this.seals.map(s => s.champion).filter((c): c is HeadlessCard => c !== null && c.isEnemy !== isEnemy);
-      const isAnyCreatureOnSeal = card.data.ability?.includes("any creature on any Seal");
+      const isAnyCreatureOnSeal = card.data.ability?.toLowerCase().includes("any creature on any seal");
       const targetPool = isAnyCreatureOnSeal ? foes.filter(c => this.seals.some(s => s.champion === c || this.playerBattlefield[s.index] === c || this.enemyBattlefield[s.index] === c)) : champsOnSeals;
       const target = pickBestHarmTarget(card, targetPool.length > 0 ? targetPool : champsOnSeals, this.seals);
       if (target) {
@@ -660,13 +660,15 @@ export class HeadlessGameEngine {
     } else if (name === "Skarados") {
       const oppAlign = isEnemy ? this.playerAlignment : this.enemyAlignment;
       const myAlign = isEnemy ? this.enemyAlignment : this.playerAlignment;
-      this.seals.filter(s => !s.champion && s.alignment === oppAlign).forEach(s => {
-        if (s.hasWard) {
-          s.hasWard = false; // Ward absorbs one corruption attempt
+      const valid = this.seals.filter(s => !s.champion && s.alignment === oppAlign);
+      if (valid.length > 0) {
+        const target = valid[0];
+        if (target.hasWard) {
+          target.hasWard = false; // Ward absorbs one corruption attempt
         } else {
-          s.alignment = myAlign;
+          target.alignment = myAlign;
         }
-      });
+      }
     } else if (name === "Cassiel Haggis") {
       const deck = isEnemy ? this.enemyDeck : this.playerDeck;
       if (deck.length > 0) {
@@ -685,10 +687,17 @@ export class HeadlessGameEngine {
         card.powerMarkers += target.data.power;
       }
     } else if (name === "Varg Fur-back" || name === "Varg Greyback") {
-      const allCards = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp);
-      for (let i = 0; i < 2; i++) {
-        const target = pickBestAllyPowerTarget(allCards.filter(c => c.isEnemy === isEnemy), this.seals);
-        if (target) target.powerMarkers += 2;
+      const allies = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)]
+        .filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy === isEnemy);
+      const chosen = new Set<HeadlessCard>();
+      for (let i = 0; i < 3; i++) {
+        const remaining = allies.filter(c => !chosen.has(c));
+        if (remaining.length === 0) break;
+        const target = pickBestAllyPowerTarget(remaining, this.seals);
+        if (target) {
+          target.powerMarkers += 1;
+          chosen.add(target);
+        }
       }
     } else if (name === "Oriel The bold" || name === "Oriel the Bold" || name === "Elowen Thornver") {
       const valid = this.seals.filter(s => !s.champion);
@@ -711,9 +720,11 @@ export class HeadlessGameEngine {
       }
     } else if (name === "Golgothane" || name === "Kaelarion") {
       const allInPlay = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy !== isEnemy && !this.isProtectedByMetatron(c));
-      const targetPool = name === "Kaelarion" ? allInPlay.filter(c => c.data.power <= 3) : allInPlay;
-      const target = pickBestHarmTarget(card, targetPool, this.seals);
+      const target = pickBestHarmTarget(card, allInPlay, this.seals);
       if (target) this.destroyCard(target);
+      if (name === "Kaelarion") {
+        card.pendingKaelarionEndOfRoundBuff = true;
+      }
     } else if (name === "Lycandor") {
       const foes = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy !== isEnemy && !this.isProtectedByMetatron(c));
       if (card.data.ability?.includes("-3 Weakness Marker on each")) {
@@ -731,12 +742,11 @@ export class HeadlessGameEngine {
       name === "Mammon" ||
       name === "Ulfric Thorne" ||
       card.data.ability?.toLowerCase().includes("invulnerability") ||
-      card.data.ability?.includes("Cannot be destroyed by battle")
+      card.data.ability?.toLowerCase().includes("cannot be destroyed by battle")
     ) {
       card.isInvincible = true;
     } else if (name === "Pazoo") {
-      const gravebornCount = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter(c => c !== null && c.faceUp && c.data.type === 'Graveborn' && c.isEnemy === isEnemy).length;
-      card.powerMarkers += 2 * gravebornCount;
+      // Dynamic +2 Power per other Graveborn is handled by syncBoardPresencePowerMarkers()
       const limbo = isEnemy ? this.enemyLimbo : this.playerLimbo;
       const target = pickPazooLimboCard(limbo);
       if (target) {
@@ -759,12 +769,10 @@ export class HeadlessGameEngine {
       const weakVal = card.data.markerWeakness ?? (card.data.ability?.includes("-2 Weakness") ? 2 : 3);
       if (target) target.weaknessMarkers += weakVal;
     } else if (name === "Desire") {
-      if (card.data.ability?.includes("sacrifice a creature in Play")) {
-        // Variant: All players must choose and sacrifice a creature in Play
-        // AI picks weakest own creature to sacrifice
+      if (card.data.ability?.toLowerCase().includes("sacrifice a creature in play")) {
+        // All players must choose and Sacrifice a Creature in play
         const pAll = [...this.playerBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && !c.isEnemy && c !== card);
         const eAll = [...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy && c !== card);
-        // Each side sacrifices their weakest creature (AI choice: minimize loss)
         if (pAll.length > 0) {
           const weakest = pAll.reduce((a, b) => effectivePower(a) <= effectivePower(b) ? a : b);
           this.destroyCard(weakest);
@@ -792,14 +800,8 @@ export class HeadlessGameEngine {
         c.powerMarkers = 0;
       });
       card.powerMarkers += totalP;
-    } else if (name === "Lord Alaric") {
-      const champs = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.data.isChampion);
-      const target = pickChampionForLordAlaric(card, champs, this.seals);
-      if (target) {
-        this.returnCreatureToOwnerDeck(target);
-      }
-    } else if (name === "Duke Aren Drakos" || name === "Jophiel") {
-      const allInPlay = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy !== isEnemy);
+    } else if (name === "Lord Alaric" || name === "Duke Aren Drakos" || name === "Jophiel") {
+      const allInPlay = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp && c.isEnemy !== isEnemy && !this.isProtectedByMetatron(c));
       const target = pickBestHarmTarget(card, allInPlay, this.seals);
       if (target) this.returnCreatureToOwnerDeck(target);
     } else if (name === "Cyprian") {
@@ -893,7 +895,7 @@ export class HeadlessGameEngine {
         c.powerMarkers = 0;
       });
       source.powerMarkers += totalP;
-    } else if (name === "Bella" || name === "Calmadious" || name === "Skarados" || name === "Metatron") {
+    } else if (name === "Bella" || name === "Bella Winterfang" || name === "Calmadious" || name === "Skarados" || name === "Metatron") {
       // Activate: Destroy one Marker type on any creature
       const allCards = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter((c): c is HeadlessCard => c !== null && c.faceUp);
       const target = pickBellaTarget(source, allCards.filter(c => c.powerMarkers > 0 || c.weaknessMarkers > 0), this.seals);
@@ -973,8 +975,9 @@ export class HeadlessGameEngine {
   private handlePostCombatWin(winner: HeadlessCard) {
     const isEnemy = winner.isEnemy;
     if (winner.data.name === "Umbarax") {
-      const graveborns = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].filter(c => c !== null && c.faceUp && c.data.type === 'Graveborn' && c.isEnemy === isEnemy).length;
-      winner.powerMarkers += 2 + (2 * graveborns);
+      const otherGraveborns = [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)]
+        .filter(c => c !== null && c.faceUp && c.data.type === 'Graveborn' && c !== winner).length;
+      winner.powerMarkers += 2 * otherGraveborns;
     } else if (winner.data.name === "Lucian Blackwood") {
       winner.powerMarkers += 2;
     } else if (winner.data.name === "Noble The Great" || winner.data.name === "Noble the Great") {
@@ -1039,7 +1042,13 @@ export class HeadlessGameEngine {
     }
     this.cardsToDestroyAtEndOfRound = [];
 
-
+    // Kaelarion Flip: At the end of the round place a +2 Power Marker on this Creature
+    [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].forEach(c => {
+      if (c && c.faceUp && c.pendingKaelarionEndOfRoundBuff) {
+        c.powerMarkers += 2;
+        c.pendingKaelarionEndOfRoundBuff = false;
+      }
+    });
 
     // Clear invincibility
     [...this.playerBattlefield, ...this.enemyBattlefield, ...this.seals.map(s => s.champion)].forEach(c => {

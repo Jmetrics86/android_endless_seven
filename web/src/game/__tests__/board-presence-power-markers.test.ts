@@ -357,9 +357,9 @@ describe('War post-combat (event-based, not board-presence tracked)', () => {
     ctrl.enemyBattlefield[1] = other as unknown as MockCard;
 
     await ctrl.abilityManager.handlePostCombat(war);
-    expect(war.data.powerMarkers).toBe(6);
+    expect(war.data.powerMarkers).toBe(2);
     await ctrl.abilityManager.handlePostCombat(war);
-    expect(war.data.powerMarkers).toBe(12);
+    expect(war.data.powerMarkers).toBe(4);
   });
 });
 

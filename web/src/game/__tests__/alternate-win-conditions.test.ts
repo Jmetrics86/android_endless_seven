@@ -102,8 +102,8 @@ describe('Alternate Win Conditions', () => {
       const ctrl = createCtrl();
       const dawn = card('Dawn');
       ctrl.playerBattlefield[0] = dawn;
-      ctrl.playerBattlefield[1] = card('Bella');
-      ctrl.playerBattlefield[2] = card('Noble The Great');
+      ctrl.playerBattlefield[1] = card('Bella Winterfang');
+      ctrl.playerBattlefield[2] = card('Noble the Great');
       ctrl.seals[3].champion = card('Coal');
 
       ctrl.abilityManager.handleActivateAbility(dawn);

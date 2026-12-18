@@ -16,7 +16,9 @@ import { LIGHT_POOL, DARK_POOL } from '../../../constants';
  */
 export function getCanonicalCard(name: string): CardData {
   const allCards = [...LIGHT_POOL, ...DARK_POOL];
-  const card = allCards.find(c => c.name.toLowerCase() === name.trim().toLowerCase());
+  const normalized = name.trim().toLowerCase();
+  const aliased = normalized === 'bella' ? 'bella winterfang' : normalized;
+  const card = allCards.find(c => c.name.toLowerCase() === aliased);
   if (!card) {
     throw new Error(`Card "${name}" not found in canonical LIGHT_POOL or DARK_POOL constants.`);
   }

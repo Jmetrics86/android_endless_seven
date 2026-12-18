@@ -77,15 +77,15 @@ export class AbilityManager {
       if (name === "Alistar Elren") return "Alistar Elren (Limbo): Select a creature in play to place a -3 Weakness Marker on.";
       if (name === "Tarkidos") return "Tarkidos (Limbo): Select a Seal without a Champion to Purify.";
       if (name === "Luna") return "Luna (Limbo): Nullify an opponent's seal influence change.";
-      if (name === "Samyaza") return "Samyaza (Limbo): Siphon Power Markers from enemy cards.";
+      if (name === "Samyaza") return "Samyaza (Limbo): Move to Graveyard to Nullify the activation of any Creature ability.";
       return `${name} (Limbo): ${card.data.ability || 'Trigger Final Act ability from Limbo.'}`;
     } else {
-      if (name === "Bella") return "Bella (Activate): Destroy one Marker from any creature.";
-      if (name === "Bogva") return "Bogva (Action): Destroy any creature in play with a Weakness Marker on it.";
+      if (name === "Bella" || name === "Bella Winterfang") return "Bella Winterfang (Activate): Destroy 1 Marker type on any Creature.";
+      if (name === "Bogva") return "Bogva (Activate): Destroy any Creature in play with a Weakness Marker on it.";
       if (name === "Calmadious") return "Calmadious (Activate): Destroy all Power or Weakness Markers in play.";
-      if (name === "Skarados") return "Skarados (Activate): Eliminate all Power or Weakness Markers in play.";
-      if (name === "Metatron") return "Metatron (Activate): Select a creature to destroy all Markers of one type.";
-      if (name === "Lord Alaric") return "Lord Alaric (Activate): Select an Enemy Champion to place on top of its owner's deck.";
+      if (name === "Skarados") return "Skarados (Activate): Destroy all Power or Weakness Markers in play.";
+      if (name === "Metatron") return "Metatron (Activate): Select a Creature to destroy 1 Marker type.";
+      if (name === "Lord Alaric") return "Lord Alaric (Flip): Return any Creature to the top of its owner's deck.";
       if (name === "Dawn") return "Dawn (Activate): Win if 4 Oathbringers in play and a Champion on a Seal.";
       if (name === "Coal") return "Coal (Activate): Win if controlling 5+ Seals with Champions.";
       return `${name} (Activate): ${card.data.ability || 'Trigger active ability on board.'}`;
@@ -238,11 +238,23 @@ export class AbilityManager {
 
   public async handlePostCombat(winner: CardEntity): Promise<void> {
     if (winner.data.name === "Umbarax" || winner.data.name === "Lucian Blackwood") {
-      const gravebornCount = winner.data.name === "Umbarax" ? this.countGravebornInPlay(winner.data.isEnemy) : 0;
-      const gain = winner.data.name === "Umbarax" ? 2 + (2 * gravebornCount) : 2;
-      winner.data.powerMarkers += gain;
-      winner.updateVisualMarkers();
-      this.controller.addLog(`${winner.data.name} gains ${gain} Power Marker(s)${winner.data.name === "Umbarax" ? ` (base +2, plus +2 per Graveborn, ${gravebornCount} in play)` : ''}.`);
+      let gain = 2;
+      let detail = '';
+      if (winner.data.name === "Umbarax") {
+        const all = [
+          ...this.controller.playerBattlefield,
+          ...this.controller.enemyBattlefield,
+          ...this.controller.seals.map(s => s.champion)
+        ].filter((c): c is CardEntity => c !== null && c.data.faceUp);
+        const otherGravebornCount = all.filter(c => c.data.type === 'Graveborn' && c !== winner).length;
+        gain = 2 * otherGravebornCount;
+        detail = ` (+2 per other Graveborn, ${otherGravebornCount} in play)`;
+      }
+      if (gain > 0) {
+        winner.data.powerMarkers += gain;
+        winner.updateVisualMarkers();
+      }
+      this.controller.addLog(`${winner.data.name} gains ${gain} Power Marker(s)${detail}.`);
       return;
     }
     if (winner.data.name === "Noble the Great" || winner.data.name === "Noble The Great") {
@@ -375,7 +387,7 @@ export class AbilityManager {
       return 2 * count;
     }
     if (card.data.name === 'Valtarious') {
-      const count = all.filter(c => c.data.faction === 'Lycan' && c !== card).length;
+      const count = all.filter(c => c.data.faction === 'Lycan').length;
       return 2 * count;
     }
     if (card.data.name === 'Lord Alaric' && !card.data.hasActivate) {
@@ -496,12 +508,12 @@ export class AbilityManager {
       return;
     }
 
-    // 2. Bella (formerly The Allotter): Activate = Destroy one Marker on any creature.
-    if (source.data.name === "Bella") {
+    // 2. Bella Winterfang: Activate = Destroy 1 Marker type on any Creature.
+    if (source.data.name === "Bella" || source.data.name === "Bella Winterfang") {
       const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
         .filter(c => c !== null && (c as CardEntity).data.faceUp && ((c as CardEntity).data.powerMarkers > 0 || (c as CardEntity).data.weaknessMarkers > 0)) as CardEntity[];
       if (allBoard.length === 0) {
-        this.controller.addLog("Bella: No creatures with markers to target.");
+        this.controller.addLog(`${source.data.name}: No creatures with markers to target.`);
         return;
       }
       if (isAI) {
@@ -513,7 +525,7 @@ export class AbilityManager {
       }
       this.controller.updateState({
         currentPhase: Phase.ABILITY_TARGETING,
-        instructionText: "Bella: Select a creature to destroy one marker from."
+        instructionText: `${source.data.name}: Select a creature to destroy 1 marker type from.`
       });
       this.controller.zoomOut();
       return new Promise<void>((resolve) => {
@@ -779,6 +791,7 @@ export class AbilityManager {
     const data = card.data;
     let powerPool = data.markerPower || 0;
     let weaknessPool = data.markerWeakness || 0;
+    const maxPerTarget = data.name === 'Varg Greyback' ? 1 : Infinity;
 
     if (isAI) {
       const seals = this.controller.seals;
@@ -787,13 +800,18 @@ export class AbilityManager {
       const theirBf = sourceIsEnemy ? this.controller.playerBattlefield : this.controller.enemyBattlefield;
       const myUnits = myBf.filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
       const enemyUnits = theirBf.filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
+      const chosenPowerTargets = new Set<CardEntity>();
 
       for (let i = 0; i < powerPool; i++) {
-        const candidates = myUnits.filter((c) => !this.isImmuneToAbilities(c, card));
+        const candidates = myUnits.filter(
+          (c) => !this.isImmuneToAbilities(c, card) && (maxPerTarget > 1 || !chosenPowerTargets.has(c))
+        );
+        if (candidates.length === 0) break;
         const t = pickBestAllyPowerTarget(candidates, seals);
         if (t) {
           t.data.powerMarkers++;
           t.updateVisualMarkers();
+          chosenPowerTargets.add(t);
         }
       }
       for (let i = 0; i < weaknessPool; i++) {
@@ -807,6 +825,11 @@ export class AbilityManager {
       return Promise.resolve();
     } else {
       this.controller.abilitySourceCard = card;
+      (this.controller as any).pendingAbilityData = {
+        source: card,
+        allocatedTargets: new Set<CardEntity>(),
+        maxPerTarget
+      };
       this.controller.updateState({ 
         currentPhase: Phase.COUNTER_ALLOCATION, 
         powerPool, 
@@ -835,19 +858,28 @@ export class AbilityManager {
       }
       return;
     }
+
+    if (effect === 'sacrifice_own') {
+      const idxP = this.controller.playerBattlefield.indexOf(target);
+      const idxE = this.controller.enemyBattlefield.indexOf(target);
+      const seal = this.controller.seals.find(s => s.champion === target);
+      const killer = { cardName: source?.data?.name ?? 'Desire', cause: 'ability' as const };
+      if (seal) {
+        this.controller.destroyCard(target, target.data.isEnemy, seal.index, true, killer);
+        seal.champion = null;
+      } else if (idxP !== -1) {
+        this.controller.destroyCard(target, false, idxP, false, killer);
+      } else if (idxE !== -1) {
+        this.controller.destroyCard(target, true, idxE, false, killer);
+      }
+      this.controller.addLog(`${source?.data?.name ?? 'Desire'}: ${target.data.name} is sacrificed.`);
+      this.syncBoardPresencePowerMarkers();
+      return;
+    }
     
     if (this.isImmuneToAbilities(target, source)) {
       this.controller.addLog(`${target.data.name} is immune to ${source.data.name}'s ability`);
       return;
-    }
-
-    if (target.data.name === 'Tarkidos') {
-      const isHarmful = ['destroy', 'destroy_champion_on_seal', 'place_weakness', 'destroy_creature_with_weakness', 'return'].includes(effect);
-      if (isHarmful && !target.data.hasTarkidosNullifyUsedThisRound) {
-        target.data.hasTarkidosNullifyUsedThisRound = true;
-        this.controller.addLog(`Tarkidos's passive nullifies the ability from ${source.data.name}!`);
-        return;
-      }
     }
 
     if (target.data.isInvincible && effect !== 'destroy_marker' && effect !== 'return' && effect !== 'return_champion_to_deck') return;
@@ -939,7 +971,7 @@ export class AbilityManager {
     }
 
     if (effect === 'destroy_marker') {
-      if (source.data.name === "Bella") {
+      if (source.data.name === "Bella" || source.data.name === "Bella Winterfang") {
         const isAlly = target.data.isEnemy === source.data.isEnemy;
         if (isAlly) {
           if (target.data.weaknessMarkers > 0) {
@@ -1590,10 +1622,12 @@ export class AbilityManager {
       effect = source.data.isEnemy ? eAlign : pAlign;
     }
     const corruptOnly = source.data.name === "Calmadious";
+    const purifiedOnly = source.data.name === "Skarados";
     if (isAI) {
       const targetAlign = effect === Alignment.LIGHT ? Alignment.DARK : Alignment.LIGHT;
       let validSeals = this.controller.seals.filter(s => !s.champion && (s.alignment === targetAlign || s.alignment === Alignment.NEUTRAL));
       if (corruptOnly && effect === Alignment.LIGHT) validSeals = validSeals.filter(s => s.alignment === Alignment.DARK);
+      if (purifiedOnly && effect === Alignment.DARK) validSeals = validSeals.filter(s => s.alignment === Alignment.LIGHT);
       if (validSeals.length > 0 && effect) {
         const seal = pickSealForEnemySealAbility(validSeals, effect, pAlign, eAlign);
         if (seal) {
@@ -1609,6 +1643,8 @@ export class AbilityManager {
       let validSeals = this.controller.seals.filter(s => !s.champion && (s.alignment === targetAlign || s.alignment === Alignment.NEUTRAL));
       if (corruptOnly && effect === Alignment.LIGHT) {
         validSeals = validSeals.filter(s => s.alignment === Alignment.DARK);
+      } else if (purifiedOnly && effect === Alignment.DARK) {
+        validSeals = validSeals.filter(s => s.alignment === Alignment.LIGHT);
       } else if (source.data.name === "Elowen Thornver") {
         validSeals = this.controller.seals.filter(s => !s.champion);
       }
@@ -1624,12 +1660,19 @@ export class AbilityManager {
           ? `Elowen Thornver: Select a Seal without a Champion to change to ${effect === Alignment.LIGHT ? 'Light' : 'Dark'}.`
           : corruptOnly && effect === Alignment.LIGHT
           ? "Calmadious: Select a Corrupted (Dark) Seal without a Champion to Purify."
+          : purifiedOnly && effect === Alignment.DARK
+          ? "Skarados: Select a Purified (Light) Seal without a Champion to Corrupt."
           : `Select an undefended seal to ${effect === Alignment.LIGHT ? 'PURIFY' : 'CORRUPT'}.`
       });
       this.controller.zoomOut();
       return new Promise<void>((resolve) => {
         (this.controller as any).resolutionCallback = resolve;
-        (this.controller as any).pendingAbilityData = { source, effect: effect ?? pAlign, corruptOnly: corruptOnly && effect === Alignment.LIGHT };
+        (this.controller as any).pendingAbilityData = {
+          source,
+          effect: effect ?? pAlign,
+          corruptOnly: corruptOnly && effect === Alignment.LIGHT,
+          purifiedOnly: purifiedOnly && effect === Alignment.DARK
+        };
       });
     }
   }

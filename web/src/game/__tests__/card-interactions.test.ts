@@ -500,7 +500,7 @@ describe('Post-combat – War and Alpha', () => {
     vi.clearAllMocks();
   });
 
-  it('Umbarax gains +2 Power per Graveborn in play after destroying a creature', async () => {
+  it('Umbarax gains +2 Power per other Graveborn in play after destroying a creature', async () => {
     const war = createMockCard({
       name: 'Umbarax',
       power: 9,
@@ -513,7 +513,8 @@ describe('Post-combat – War and Alpha', () => {
     const otherGraveborn = createMockCard({
       id: 'graveborn-1',
       name: 'Nix',
-      faction: 'Graveborn',
+      type: 'Graveborn',
+      faction: 'Darkness',
       isEnemy: true,
       faceUp: true,
       power: 2,
@@ -524,9 +525,9 @@ describe('Post-combat – War and Alpha', () => {
 
     await mock.phaseManager.handleBattle(war, victim, 0, false);
 
-    expect(war.data.powerMarkers).toBe(4);
+    expect(war.data.powerMarkers).toBe(2);
     expect(mock.addLog).toHaveBeenCalledWith(
-      expect.stringMatching(/Umbarax gains .* Power Marker.*\+2 per Graveborn/)
+      expect.stringMatching(/Umbarax gains .* Power Marker.*\+2 per other Graveborn/)
     );
   });
 

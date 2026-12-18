@@ -10,6 +10,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "build:android": "cross-env VITE_BASE=./ vite build --outDir ../app/src/main/assets/web",
+    "build:vercel": "cross-env VITE_BASE=/ vite build && node scripts/prune-vercel-dist.mjs",
     "android:debug": "npm run build:android && cd .. && gradlew.bat assembleDebug",
     "android:release": "npm run build:android && cd .. && gradlew.bat bundleRelease",
     "clean": "rm -rf dist",
@@ -21,6 +22,7 @@
     "@google/genai": "^1.29.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/three": "^0.183.1",
+    "@vercel/blob": "^2.9.0",
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
@@ -42,7 +44,7 @@
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.4.5",
-    "wait-on": "^8.0.1",
-    "vitest": "^3.2.6"
+    "vitest": "^3.2.6",
+    "wait-on": "^8.0.1"
   }
 }

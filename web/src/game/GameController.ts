@@ -23,6 +23,7 @@ import { shouldEnemyUseLuna } from './EnemyEasyAI';
 import { scheduleCombatExchangeFloats } from '../engine/FloatingCombatNumbers';
 import { executePrepUndoEntry, type PrepUndoEntry } from './prepUndo';
 import { tweenPlayerHandCardToPrepPose } from './prepHandLayout';
+import { generateMatchId } from '../services/gameRecordsApi';
 
 /** Temporary: zone/label tuning. Remove ZoneTuningGui and use final values in createPile/setupPiles when done. */
 export interface ZoneTuningParams {
@@ -92,6 +93,8 @@ export class GameController implements IGameController {
 
 
   private prepUndoStack: PrepUndoEntry[] = [];
+  public currentGameId: string = generateMatchId();
+  public hasRecordedGameResult = false;
 
   public pendingAbilityData: any = null;
   public resolutionCallback: (() => void) | null = null;
@@ -713,6 +716,8 @@ export class GameController implements IGameController {
   }
 
   public selectAlignment(side: Alignment) {
+    this.currentGameId = generateMatchId();
+    this.hasRecordedGameResult = false;
     this.state.playerAlignment = side;
     this.addLog(`Selected Alignment: ${side}`);
     if (side === Alignment.LIGHT) {
@@ -723,7 +728,11 @@ export class GameController implements IGameController {
       this.enemyDeck = this.buildDeck(LIGHT_POOL);
     }
     this.enemyPrepRemainder = [];
-    this.updateState({ instructionText: 'Prepare for the cycle.' });
+    this.updateState({
+      instructionText: 'Prepare for the cycle.',
+      currentGameId: this.currentGameId,
+      gameRecordSyncStatus: 'idle',
+    });
     this.phaseManager.startPrepPhase();
   }
 
@@ -1834,11 +1843,17 @@ export class GameController implements IGameController {
             this.addLog(`${card.data.name} is immune to markers from ${this.pendingAbilityData.source.data.name}`);
             return;
           }
+          if (this.pendingAbilityData?.maxPerTarget === 1 && this.pendingAbilityData.allocatedTargets?.has(card)) {
+            this.addLog(`${this.pendingAbilityData.source?.data.name ?? 'Ability'} can only place +1 Power Marker per Creature.`);
+            return;
+          }
           if (this.state.powerPool > 0) {
             card.data.powerMarkers++;
+            this.pendingAbilityData?.allocatedTargets?.add(card);
             this.updateState({ powerPool: this.state.powerPool - 1 });
           } else if (this.state.weaknessPool > 0) {
             card.data.weaknessMarkers++;
+            this.pendingAbilityData?.allocatedTargets?.add(card);
             this.updateState({ weaknessPool: this.state.weaknessPool - 1 });
           }
           card.updateVisualMarkers();
@@ -1936,7 +1951,11 @@ export class GameController implements IGameController {
           }
           if (!seal.champion) {
             if (this.pendingAbilityData.corruptOnly && seal.alignment !== Alignment.DARK) {
-              this.addLog("The Almighty can only Purify a Corrupted (Dark) Seal.");
+              this.addLog("Calmadious can only Purify a Corrupted (Dark) Seal.");
+              return;
+            }
+            if (this.pendingAbilityData.purifiedOnly && seal.alignment !== Alignment.LIGHT) {
+              this.addLog("Skarados can only Corrupt a Purified (Light) Seal.");
               return;
             }
             await this.claimSeal(seal.index, this.pendingAbilityData.effect, {

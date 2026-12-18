@@ -104,7 +104,7 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
       expect(umbarax.data.isInvincible).toBe(true);
     });
 
-    it('Post-combat win gains +2 base + 2 per Graveborn in play', async () => {
+    it('Post-combat win gains +2 per other Graveborn in play', async () => {
       const umbarax = createCard('Umbarax', true);
       const alliedGraveborn1 = createCard('Lycandor', true);
       const alliedGraveborn2 = createCard('Nix', true);
@@ -118,8 +118,8 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
         .build();
 
       await harness.abilityManager.handlePostCombat(umbarax);
-      // 3 Graveborn in play (Umbarax + 2 allies) -> 2 + 2*3 = 8
-      expect(umbarax.data.powerMarkers).toBe(8);
+      // 2 other Graveborn in play -> 2*2 = 4
+      expect(umbarax.data.powerMarkers).toBe(4);
     });
   });
 
@@ -237,7 +237,7 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
 
   // 28. Skarados
   describe('Card 28: Skarados', () => {
-    it('Flip corrupts every undefended Purified seal', async () => {
+    it('Flip corrupts one targeted undefended Purified seal', async () => {
       const skarados = createCard('Skarados', true);
       ScenarioBuilder.create(harness)
         .withEnemyCard(0, skarados)
@@ -246,10 +246,10 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
         .withSeal(2, { alignment: Alignment.LIGHT, champion: createCard('Dawn', false) })
         .build();
 
-      await harness.abilityManager.executeGlobalAbility(skarados);
+      await harness.abilityManager.handleSealTargetAbility(skarados, true);
 
-      expect(harness.controller.seals[0].alignment).toBe(Alignment.DARK);
-      expect(harness.controller.seals[1].alignment).toBe(Alignment.DARK);
+      const corruptedCount = [0, 1].filter(i => harness.controller.seals[i].alignment === Alignment.DARK).length;
+      expect(corruptedCount).toBe(1);
       expect(harness.controller.seals[2].alignment).toBe(Alignment.LIGHT);
     });
 
@@ -533,32 +533,34 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
 
   // 38. Elowen Thornver
   describe('Card 38: Elowen Thornver', () => {
-    it('has +2 Battle step bonus power (effective 5) and destroyAttackerEndOfRound', () => {
+    it('has +3 Battle step bonus power (effective 6) and destroyAttackerEndOfRound', () => {
       const elowen = createCard('Elowen Thornver', true);
-      expect(elowen.data.battleStepBonusPower).toBe(2);
-      expect(CombatManager.getEffectivePower(elowen, 'battle', false)).toBe(5);
+      expect(elowen.data.battleStepBonusPower).toBe(3);
+      expect(CombatManager.getEffectivePower(elowen, 'battle', false)).toBe(6);
       expect(elowen.data.destroyAttackerEndOfRound).toBe(true);
     });
   });
 
   // 39. Kaelarion
   describe('Card 39: Kaelarion', () => {
-    it('Flip destroys target creature with Power Value <= 3', () => {
-      const kaelarion = createCard('Kaelarion', true);
-      const smallTarget = createCard('Luna', false, { power: 2 });
+    it('Flip destroys any one Creature (including high-power targets) and grants +2 Power Marker at end of round', async () => {
+      const kaelarion = createFaceDownCard('Kaelarion', true);
+      const highPowerTarget = createCard('Metatron', false);
 
       ScenarioBuilder.create(harness)
-        .withEnemyCard(0, kaelarion)
-        .withPlayerCard(0, smallTarget)
+        .withEnemyFaceDownCard(0, kaelarion)
+        .withPlayerCard(1, highPowerTarget)
         .build();
 
-      harness.abilityManager.applyAbilityEffect(smallTarget, {
-        source: kaelarion,
-        effect: 'destroy'
-      });
+      await harness.phaseManager.resolveSeal(0);
 
-      expect(harness.controller.playerBattlefield[0]).toBeNull();
-      expect(harness.controller.playerGraveyard).toContain(smallTarget);
+      expect(harness.controller.playerBattlefield[1]).toBeNull();
+      expect(harness.controller.playerGraveyard).toContain(highPowerTarget);
+      expect(kaelarion.data.pendingKaelarionEndOfRoundBuff).toBe(true);
+
+      await (harness.phaseManager as any).cleanupEndOfRoundEffects();
+      expect(kaelarion.data.powerMarkers).toBe(2);
+      expect(kaelarion.data.pendingKaelarionEndOfRoundBuff).toBe(false);
     });
 
     it('Final Act from Limbo returns Champion to top of deck', () => {
@@ -606,10 +608,10 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
 
   // 41. Duke Aren Drakos
   describe('Card 41: Duke Aren Drakos', () => {
-    it('has +1 Battle step bonus power (effective 7)', () => {
+    it('has +2 Battle step bonus power (effective 8)', () => {
       const duke = createCard('Duke Aren Drakos', true);
-      expect(duke.data.battleStepBonusPower).toBe(1);
-      expect(CombatManager.getEffectivePower(duke, 'battle', false)).toBe(7);
+      expect(duke.data.battleStepBonusPower).toBe(2);
+      expect(CombatManager.getEffectivePower(duke, 'battle', false)).toBe(8);
     });
 
     it('Flip returns target creature to top of owner deck', () => {
@@ -652,24 +654,27 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
       expect(alaric.data.power + (alaric.data.boardPresencePowerMarkers ?? 0)).toBe(11);
     });
 
-    it('Flip returns target Champion in play to top of owner deck', () => {
+    it('Flip can return any Creature (Champion or non-Champion) in play to top of owner deck', () => {
       const alaric = createCard('Lord Alaric', true);
-      const enemyChamp = createCard('Dawn', false);
+      const nonChampion = createCard('Luna', false);
 
       ScenarioBuilder.create(harness)
         .withEnemyCard(0, alaric)
-        .withSeal(0, { alignment: Alignment.LIGHT, champion: enemyChamp })
+        .withPlayerCard(1, nonChampion)
         .withPlayerDeck([])
         .build();
 
-      harness.abilityManager.applyAbilityEffect(enemyChamp, {
+      const validTargets = harness.abilityManager.getValidAbilityTargets(alaric, 'return', alaric.data.targetType);
+      expect(validTargets).toContain(nonChampion);
+
+      harness.abilityManager.applyAbilityEffect(nonChampion, {
         source: alaric,
         effect: 'return'
       });
 
-      expect(harness.controller.seals[0].champion).toBeNull();
+      expect(harness.controller.playerBattlefield[1]).toBeNull();
       expect(harness.controller.playerDeck.length).toBe(1);
-      expect(harness.controller.playerDeck[0].name).toBe('Dawn');
+      expect(harness.controller.playerDeck[0].name).toBe('Luna');
     });
   });
 });

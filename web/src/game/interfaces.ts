@@ -36,6 +36,8 @@ export interface IGameController {
   nullifyCallback: ((choice: any) => void) | null;
   sealSelectionCallback: ((idx: number) => void) | null;
   laneAbilityDestruction: ('player' | 'enemy' | null)[];
+  currentGameId?: string;
+  hasRecordedGameResult?: boolean;
   updateState(patch: Partial<GameState>): void;
   cardToHoveredInfo(card: CardEntity): HoveredCardInfo;
   addLog(msg: string): void;

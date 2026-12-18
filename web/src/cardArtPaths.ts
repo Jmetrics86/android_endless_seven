@@ -20,6 +20,7 @@ export const CARD_ART_PATHS: Record<string, string> = {
   // Avatars of Light (7 cards)
   'Dawn': 'card-art/Avatars of light/Dawn copy.png',
   'Bella': 'card-art/Avatars of light/bella copy.png',
+  'Bella Winterfang': 'card-art/Avatars of light/bella copy.png',
   'Calmadious': 'card-art/Avatars of light/calmadious copy.png',
   'Coal': 'card-art/Avatars of light/coal copy.png',
   'Noble The Great': 'card-art/Avatars of light/noble the Great copy.png',

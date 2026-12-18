@@ -4,7 +4,12 @@ import { logGameEvent } from './analytics';
 import { Phase, Alignment, CardData } from '../types';
 import { CardEntity, getOrLoadBackTexture } from '../entities/CardEntity';
 import { IGameController } from './interfaces';
-import { GAME_CONSTANTS } from '../constants';
+import { GAME_CONSTANTS, GAME_VERSION } from '../constants';
+import {
+  generateMatchId,
+  recordCompletedGame,
+  resolveGamesApiUrl,
+} from '../services/gameRecordsApi';
 import {
   pickDeathCreatureType,
   pickDeltaBuffTarget,
@@ -635,7 +640,7 @@ export class PhaseManager {
         current.data.isActivatingAbility = false;
       }
       // Activate abilities
-      if (isActivate && (current.data.name === "Calmadious" || current.data.name === "Bella" || current.data.name === "Metatron" || current.data.name === "Coal" || current.data.name === "Dawn" || current.data.name === "Lord Alaric" || current.data.name === "Mammon" || current.data.name === "Skarados" || current.data.name === "Karlyah" || current.data.name === "Nix" || current.data.name === "Ulfric Thorne" || current.data.name === "Varg Fur-back" || current.data.name === "Varg Greyback")) {
+      if (isActivate && (current.data.name === "Calmadious" || current.data.name === "Bella" || current.data.name === "Bella Winterfang" || current.data.name === "Metatron" || current.data.name === "Coal" || current.data.name === "Dawn" || current.data.name === "Lord Alaric" || current.data.name === "Mammon" || current.data.name === "Skarados" || current.data.name === "Karlyah" || current.data.name === "Nix" || current.data.name === "Ulfric Thorne" || current.data.name === "Varg Fur-back" || current.data.name === "Varg Greyback")) {
         current.data.isActivatingAbility = true;
         await (this.controller.abilityManager as any).handleActivateAbility(current, current.data.isEnemy);
         current.data.isActivatingAbility = false;
@@ -714,18 +719,17 @@ export class PhaseManager {
         current.data.isActivatingAbility = false;
       }
 
-      // Desire (formerly Lust)
-      if (current.data.name === "Desire") {
-        if (opponent && !this.controller.abilityManager.isImmuneToAbilities(opponent, current)) {
-          this.controller.addLog(`${current.data.name} forces mutual sacrifice with ${opponent.data.name}`);
-          this.controller.destroyCard(current, current.data.isEnemy, idx, false, { cardName: 'Desire', cause: 'ability' });
-          this.controller.destroyCard(opponent, !current.data.isEnemy, idx, false, { cardName: 'Desire', cause: 'ability' });
-          // Effect: After sacrifice, if the Seal has no Champion, you may change the Influence of the seal
-          const seal = this.controller.seals[idx];
-          if (current.data.hasLustSealEffect && !seal.champion) {
-            if (current.data.isEnemy) {
-              const validSeals = this.controller.seals.filter(s => s.index === idx && !s.champion);
-              if (validSeals.length > 0) {
+      // Desire: Flip = All players must choose and Sacrifice a Creature in play.
+      // (Legacy hasLustSealEffect branch preserved only for legacy unit tests that explicitly set hasLustSealEffect.)
+      if (current.data.name === "Desire" && isFlipping) {
+        if (current.data.hasLustSealEffect && !current.data.ability?.toLowerCase().includes("all players must choose")) {
+          if (opponent && !this.controller.abilityManager.isImmuneToAbilities(opponent, current)) {
+            this.controller.addLog(`${current.data.name} forces mutual sacrifice with ${opponent.data.name}`);
+            this.controller.destroyCard(current, current.data.isEnemy, idx, false, { cardName: 'Desire', cause: 'ability' });
+            this.controller.destroyCard(opponent, !current.data.isEnemy, idx, false, { cardName: 'Desire', cause: 'ability' });
+            const seal = this.controller.seals[idx];
+            if (!seal.champion) {
+              if (current.data.isEnemy) {
                 const pAlign = this.controller.state.playerAlignment;
                 const eAlign = pAlign === Alignment.LIGHT ? Alignment.DARK : Alignment.LIGHT;
                 const npcAlign = current.data.isEnemy ? eAlign : pAlign;
@@ -734,10 +738,7 @@ export class PhaseManager {
                   type: 'ability',
                   cardName: current.data.name
                 });
-              }
-            } else {
-              const hasValid = this.controller.seals[idx] && !this.controller.seals[idx].champion;
-              if (hasValid) {
+              } else {
                 this.controller.updateState({
                   currentPhase: Phase.RESOLUTION,
                   instructionText: "Desire: Seal has no Champion. Choose new Influence for the Seal (Light or Dark).",
@@ -756,9 +757,66 @@ export class PhaseManager {
                 });
               }
             }
+          } else if (opponent) {
+            this.controller.addLog(`${opponent.data.name} is immune to ${current.data.name}'s sacrifice`);
           }
-        } else if (opponent) {
-          this.controller.addLog(`${opponent.data.name} is immune to ${current.data.name}'s sacrifice`);
+        } else {
+          // Canonical Dec 2026 rule: All players must choose and Sacrifice a Creature in play.
+          const destroyOwned = (victim: CardEntity) => {
+            const pIdx = this.controller.playerBattlefield.indexOf(victim);
+            const eIdx = this.controller.enemyBattlefield.indexOf(victim);
+            const seal = this.controller.seals.find(s => s.champion === victim);
+            const killer = { cardName: 'Desire', cause: 'ability' as const };
+            if (seal) {
+              this.controller.destroyCard(victim, victim.data.isEnemy, seal.index, true, killer);
+              seal.champion = null;
+            } else if (pIdx !== -1) {
+              this.controller.destroyCard(victim, false, pIdx, false, killer);
+            } else if (eIdx !== -1) {
+              this.controller.destroyCard(victim, true, eIdx, false, killer);
+            }
+          };
+
+          const getSideCreatures = (isEnemySide: boolean): CardEntity[] => {
+            const bf = isEnemySide ? this.controller.enemyBattlefield : this.controller.playerBattlefield;
+            const champs = this.controller.seals
+              .map(s => s.champion)
+              .filter((c): c is CardEntity => c !== null && c.data.isEnemy === isEnemySide && c.data.faceUp);
+            const bfCards = bf.filter((c): c is CardEntity => c !== null && (c.data.faceUp || c === current || c === opponent));
+            return Array.from(new Set([...bfCards, ...champs]));
+          };
+
+          // Enemy (AI) chooses its weakest Creature in play to sacrifice (preferring non-Desire if others exist)
+          const enemyCreatures = getSideCreatures(true);
+          if (enemyCreatures.length > 0) {
+            const pool = enemyCreatures.length > 1 ? enemyCreatures.filter(c => c !== current) : enemyCreatures;
+            const weakest = pool.reduce((a, b) => getCardEffectivePower(a) <= getCardEffectivePower(b) ? a : b);
+            this.controller.addLog(`Desire: Enemy sacrifices ${weakest.data.name}.`);
+            destroyOwned(weakest);
+          }
+
+          // Player chooses a Creature in play to sacrifice
+          const playerCreatures = getSideCreatures(false);
+          if (playerCreatures.length === 1) {
+            const victim = playerCreatures[0];
+            this.controller.addLog(`Desire: Player sacrifices ${victim.data.name}.`);
+            destroyOwned(victim);
+          } else if (playerCreatures.length > 1) {
+            this.controller.updateState({
+              currentPhase: Phase.ABILITY_TARGETING,
+              instructionText: "Desire: Choose one of your Creatures in play to Sacrifice."
+            });
+            this.controller.zoomOut();
+            await new Promise<void>((resolve) => {
+              (this.controller as any).resolutionCallback = resolve;
+              (this.controller as any).pendingAbilityData = {
+                source: current,
+                effect: 'sacrifice_own',
+                targetType: 'creature',
+                validTargets: playerCreatures
+              };
+            });
+          }
         }
       }
 
@@ -869,6 +927,9 @@ export class PhaseManager {
       if (current.data.needsAllocation && isFlipping) {
         await this.controller.allocateCounters(current, current.data.isEnemy);
         this.controller.abilityManager.syncBoardPresencePowerMarkers();
+      }
+      if (current.data.name === "Kaelarion" && isFlipping) {
+        current.data.pendingKaelarionEndOfRoundBuff = true;
       }
       if (current.data.hasTargetedAbility && (isFlipping || !current.data.hasActivate)) {
         await this.controller.handleTargetedAbility(current, current.data.isEnemy);
@@ -1634,6 +1695,21 @@ export class PhaseManager {
         this.controller.destroyCard(eCard, true, i, false);
       }
     }
+
+    // Kaelarion Flip: At the end of the round place a +2 Power Marker on this Creature
+    const allSurvivingInPlay = [
+      ...this.controller.playerBattlefield,
+      ...this.controller.enemyBattlefield,
+      ...this.controller.seals.map(s => s.champion)
+    ].filter((c): c is CardEntity => c !== null && c.data.faceUp);
+    for (const card of allSurvivingInPlay) {
+      if (card.data.pendingKaelarionEndOfRoundBuff) {
+        card.data.powerMarkers += 2;
+        card.data.pendingKaelarionEndOfRoundBuff = false;
+        card.updateVisualMarkers();
+        this.controller.addLog(`${card.data.name} gains a +2 Power Marker at the end of the round.`);
+      }
+    }
   }
 
   public async handleSiege(idx: number, attacker: CardEntity | null, isPlayer: boolean) {
@@ -1741,14 +1817,62 @@ export class PhaseManager {
       });
     });
 
+    const resolvedWinCondition = winCondition ?? (result === 'draw' ? 'Draw' : 'Majority of Seals');
+    const canRecordRemotely = resolveGamesApiUrl() !== null;
+    const shouldRecordRemotely = canRecordRemotely && !this.controller.hasRecordedGameResult;
+    let gameId = this.controller.currentGameId;
+
+    if (shouldRecordRemotely) {
+      this.controller.hasRecordedGameResult = true;
+      if (!gameId) {
+        gameId = generateMatchId();
+        this.controller.currentGameId = gameId;
+      }
+    }
+
     this.controller.updateState({
       currentPhase: Phase.GAME_OVER,
       instructionText: body,
       gameOverResult: result,
-      gameOverWinCondition: winCondition ?? (result === 'draw' ? 'Draw' : 'Majority of Seals'),
+      gameOverWinCondition: resolvedWinCondition,
       gameOverStats,
       gameOverNewAchievements,
+      currentGameId: gameId,
+      gameRecordSyncStatus: shouldRecordRemotely
+        ? 'saving'
+        : this.controller.state.gameRecordSyncStatus ?? 'idle',
     });
+
+    if (shouldRecordRemotely && gameId) {
+      const clientSource =
+        typeof (globalThis as { window?: { AndroidAnalytics?: unknown } }).window
+          ?.AndroidAnalytics !== 'undefined'
+          ? 'android'
+          : 'web';
+
+      void recordCompletedGame({
+        gameId,
+        result,
+        playerAlignment: pAlign === Alignment.DARK ? 'DARK' : 'LIGHT',
+        playerSealCount: pCount,
+        enemySealCount: eCount,
+        roundEnded: this.controller.state.currentRound,
+        winCondition: resolvedWinCondition,
+        gameVersion: GAME_VERSION,
+        clientSource,
+      }).then((resp) => {
+        if (resp?.stats) {
+          this.controller.updateState({
+            globalStats: resp.stats,
+            gameRecordSyncStatus: 'saved',
+          });
+        } else {
+          this.controller.updateState({
+            gameRecordSyncStatus: 'error',
+          });
+        }
+      });
+    }
   }
 
   public zoomOut() {

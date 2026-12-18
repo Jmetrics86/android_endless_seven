@@ -13,7 +13,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Oathbringer",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. During the battle step, +2 Power, +3 while championing a Seal. Final Act: While in Limbo, move this creature into the Graveyard and Purify any Seal without a Champion.",
+    "ability": "Champion. During the Battle step, +2 Power, +3 while Championing a Seal. Final Act: While in Limbo, you may move this Avatar into the Graveyard and Purify a Seal without a Champion.",
     "hasLimboAbility": true,
     "battleStepBonusPower": 2,
     "championBattleBonusPower": 3
@@ -24,7 +24,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Oathbringer",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. +2 Power, for each other Oathbringer in play. Flip: Take up to 3 creatures from limbo and place it in the Graveyard.",
+    "ability": "Champion. +2 Power, for each other Oathbringer in play. Flip: Take up to 3 Creatures from Limbo and place it in the Graveyard.",
     "dynamicFactionPowerBonus": {
       "faction": "Avatars of light",
       "bonusPerCard": 2,
@@ -37,16 +37,16 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Oathbringer",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Gains a +2 Power Marker for each Oathbringer in play. Activate: If you have 4 Oathbringers in play with at least one Champion controlling a Seal, you win the game.",
+    "ability": "Champion. Flip: Gains a +2 Power Marker for each Oathbringer in play. Activate: If you have 4 Oathbringers in play with at least 1 Champion controlling a Seal, you Win the game.",
     "hasActivate": true
   },
   {
-    "name": "Bella",
+    "name": "Bella Winterfang",
     "faction": "Avatars of light",
     "type": "Oathbringer",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Destroy any creature on any Seal. Activate: Destroy one Marker type on any creature.",
+    "ability": "Champion. Flip: Destroy any Creature on any Seal. Activate: Destroy 1 Marker type on any Creature.",
     "hasTargetedAbility": true,
     "effect": "destroy_creature_on_seal",
     "targetType": "creature_on_seal",
@@ -57,8 +57,8 @@ export const LIGHT_POOL: CardData[] = [
     "faction": "Avatars of light",
     "type": "Oathbringer",
     "power": 9,
-    "isChampion": true,
-    "ability": "Champion. Haste: Resolve battle before Flip abilities. After destroying a creature in battle, you may destroy any other creature or Marker type in play.",
+    "isChampion": false,
+    "ability": "Haste: Resolve Battle before Flip abilities. After destroying a Creature in Battle, you may destroy any other Creature or Marker type in play.",
     "hasHaste": true
   },
   {
@@ -67,7 +67,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Oathbringer",
     "power": 10,
     "isChampion": true,
-    "ability": "Champion. Activate: If you control 5 or more Seals with Champions, you win the game. Final Act: While in Limbo, you may move this creature into the Graveyard to prevent a creature from Championing a Seal.",
+    "ability": "Champion. Activate: If you control 5 or more Seals with Champions, you Win the game. Final Act: While in Limbo, you may move this Avatar into the Graveyard to prevent a Creature from Championing a Seal.",
     "hasActivate": true,
     "hasLimboAbility": true
   },
@@ -77,7 +77,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "God",
     "power": 15,
     "isChampion": true,
-    "ability": "Champion. Flip: Purify any corrupted Seal without a Champion. Activate: Destroy any one Marker type.",
+    "ability": "Champion. Flip: Purify any Corrupted Seal without a Champion. Activate: Destroy any 1 Marker type.",
     "hasSealTargetAbility": true,
     "sealEffect": "LIGHT",
     "hasActivate": true
@@ -88,7 +88,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 1,
     "isChampion": false,
-    "ability": "While this creature has a Power Value of 1, it cannot battle or be battled. +2 Power, for each Celestial in play. Flip: Change the influence of any one Seal without a Champion.",
+    "ability": "+2 Power, for each Celestial in play. While this Creature has a Power Value of 1, it Cannot Battle or be Battled. Flip: Change the influence of any 1 Seal without a Champion.",
     "cannotBattleWhilePowerIs1": true,
     "hasSealTargetAbility": true,
     "dynamicFactionPowerBonus": {
@@ -103,7 +103,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 2,
     "isChampion": false,
-    "ability": "During the Flip step, +3 Power. Flip: Reveal any face-down card; its Flip ability is nullified.",
+    "ability": "During the Flip step, +3 Power. Flip: Reveal any face-down card; its Flip ability is Nullified.",
     "hasNullify": true,
     "flipStepBonusPower": 3
   },
@@ -113,7 +113,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 3,
     "isChampion": false,
-    "ability": "Flip: Cannot be destroyed by battle this turn. Activate: Place a Ward Marker on any Vacant seal. The next time this seal would be championed or influenced, remove the Ward marker instead.",
+    "ability": "Flip: Cannot be destroyed by Battle this turn. Activate: Place a Ward Marker on any Vacant seal. The next time this seal would be Championed or influenced, remove the Ward Marker instead.",
     "hasActivate": true
   },
   {
@@ -122,7 +122,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 4,
     "isChampion": false,
-    "ability": "Flip: Return any creature in play to the top of its owner’s deck.",
+    "ability": "Flip: Return any Creature in play to the top of its owner’s deck.",
     "hasTargetedAbility": true,
     "effect": "return",
     "targetType": "creature"
@@ -133,7 +133,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 5,
     "isChampion": false,
-    "ability": "Flip: Reveal the top card of your deck. This creature gains Power Markers equal to that creature’s Power Value."
+    "ability": "Flip: Reveal the top card of your deck. This Creature gains Power Markers equal to that Creature’s Power Value."
   },
   {
     "name": "Samyaza",
@@ -141,7 +141,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 6,
     "isChampion": false,
-    "ability": "Haste: Resolve combat before Flip abilities. Final Act: While in Limbo, you may move this creature into the Graveyard to nullify the activation of any creature ability.",
+    "ability": "Haste: Resolve combat before Flip abilities. Final Act: While in Limbo, you may move this Creature into the Graveyard to Nullify the activation of any Creature ability.",
     "hasHaste": true,
     "hasLimboAbility": true
   },
@@ -151,7 +151,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 7,
     "isChampion": true,
-    "ability": "Champion. While this creature Champions a Seal, all other Celestials you control are unaffected by creature abilities. Activate: Destroy one Marker type on any creature.",
+    "ability": "Champion. While this Creature Champions a Seal, all other Celestials you control are unaffected by Creature abilities. Activate: Destroy 1 Marker type on any Creature.",
     "hasActivate": true
   },
   {
@@ -160,7 +160,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 1,
     "isChampion": false,
-    "ability": "Haste: Resolve battle before Flip abilities. Any creature that battles this creature is destroyed at the end of the round.",
+    "ability": "Haste: Resolve Battle before Flip abilities. Any Creature that Battles this Creature is destroyed at the end of the Round.",
     "hasHaste": true,
     "destroyAttackerEndOfRound": true
   },
@@ -170,9 +170,9 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 2,
     "isChampion": false,
-    "ability": "During the battle step, +4 Power. Final Act: While in Limbo, if an enemy changes the influence of a Seal without a Champion, you may move this creature into the Graveyard to nullify that action.",
+    "ability": "During the Battle step, +3 Power. Final Act: While in Limbo, if your enemy changes the influence of a Seal without a Champion, you may move this Creature into the Graveyard and Nullify that Action.",
     "hasLimboAbility": true,
-    "battleStepBonusPower": 4
+    "battleStepBonusPower": 3
   },
   {
     "name": "Varg Greyback",
@@ -180,10 +180,10 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 3,
     "isChampion": false,
-    "ability": "During the Flip step, +5 Power. Flip: Place a +2 Power Marker on up to two creatures.",
-    "markerPower": 4,
+    "ability": "During the Flip step, +4 Power. Flip: Place a +1 Power Marker on up to 3 Creatures.",
+    "markerPower": 3,
     "needsAllocation": true,
-    "flipStepBonusPower": 5
+    "flipStepBonusPower": 4
   },
   {
     "name": "Kaelo",
@@ -191,7 +191,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 4,
     "isChampion": false,
-    "ability": "Flip: Choose a creature in Limbo; this creature gains Power Markers equal to that creature's Power Value.",
+    "ability": "Flip: Choose a Creature in Limbo, place Power Markers on this Creature equal to that Creature's Power Value.",
     "hasTargetedAbility": true,
     "effect": "sentinel_absorb",
     "targetType": "limbo_creature"
@@ -202,12 +202,12 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 5,
     "isChampion": false,
-    "ability": "+2 Power, for each other Lycan in play. Final Act: While in Limbo, you may move this creature into the Graveyard and give any Lycan in play a +3 Power Marker.",
+    "ability": "+2 Power, for each Lycan in play. Final Act: While in Limbo, you may move this Creature into the Graveyard and give any Lycan in play a +3 Power Marker.",
     "hasLimboAbility": true,
     "dynamicFactionPowerBonus": {
       "faction": "Lycan",
       "bonusPerCard": 2,
-      "excludeSelf": true
+      "excludeSelf": false
     }
   },
   {
@@ -216,7 +216,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 6,
     "isChampion": false,
-    "ability": "Flip: Cannot be destroyed by battle this turn. Activate: Place a +2 Power Marker on any creature.",
+    "ability": "Flip: Cannot be destroyed by Battle, this turn. Activate: Place a +2 Power Marker on any Creature.",
     "hasActivate": true
   },
   {
@@ -225,7 +225,7 @@ export const LIGHT_POOL: CardData[] = [
     "type": "Creature",
     "power": 7,
     "isChampion": true,
-    "ability": "Champion. Haste: Resolve battle before Flip abilities. Place a +2 Power Marker on this creature after destroying an enemy creature in battle.",
+    "ability": "Champion. Haste: Resolve Battle before Flip abilities. Place a +2 Power Marker on this Creature after destroying an enemy Creature in Battle.",
     "hasHaste": true
   }
 ];
@@ -237,7 +237,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Destroy any creature in play. Final Act: While in Limbo, you may move this creature into the Graveyard and shuffle all creatures in your enemy's Limbo back into their deck.",
+    "ability": "Champion. Flip: Destroy any Creature in play. Final Act: While in Limbo, you may move this Creature into the Graveyard and shuffle all Creatures in your enemy's Limbo back into their deck.",
     "hasTargetedAbility": true,
     "effect": "destroy",
     "targetType": "creature",
@@ -249,7 +249,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Place a -3 Weakness Marker on each enemy creature in play."
+    "ability": "Champion. Flip: Place a -3 Weakness Marker on each enemy Creature in play."
   },
   {
     "name": "Umbarax",
@@ -257,7 +257,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Cannot be destroyed by battle this turn. After this creature destroys a creature in battle, place a +2 Power Marker on this creature for each other Graveborn in play."
+    "ability": "Champion. Flip: Cannot be destroyed by Battle this turn. After this Creature destroys a Creature in Battle, Place a +2 Power Marker on this Creature for each other Graveborn in play."
   },
   {
     "name": "Nix",
@@ -265,7 +265,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. Flip: Choose a creature type; destroy all cards of that type. Activate: If you have 4 Graveborn in play with at least one Champion controlling a Seal, you win the game.",
+    "ability": "Champion. Flip: You choose a Creature type; destroy all cards of that type. Activate: If you have 4 Graveborn in play with at least 1 Champion controlling a Seal, you Win the game.",
     "hasActivate": true,
     "effect": "destroy_creature_type"
   },
@@ -275,7 +275,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 9,
     "isChampion": true,
-    "ability": "Champion. +2 Power, for each other Graveborn in play. Flip: You may place any creature you control in Limbo on top of your deck.",
+    "ability": "Champion. +2 Power, for each other Graveborn in play. Flip: You may place any Creature you control in Limbo on top of your deck.",
     "dynamicFactionPowerBonus": {
       "faction": "Darkness",
       "bonusPerCard": 2,
@@ -288,7 +288,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Graveborn",
     "power": 10,
     "isChampion": true,
-    "ability": "Champion. Activate: If you have 5 or more Seals with Champions, you win the game. Final Act: While in Limbo, you may move this creature into the Graveyard to destroy a creature that battled this turn.",
+    "ability": "Champion. Activate: If you have 5 or more Seals with Champions, you Win the game. Final Act: While in Limbo, you may move this Creature into the Graveyard to destroy a Creature that battled this turn.",
     "hasActivate": true,
     "hasLimboAbility": true
   },
@@ -298,9 +298,9 @@ export const DARK_POOL: CardData[] = [
     "type": "God",
     "power": 15,
     "isChampion": true,
-    "ability": "Champion. Flip: Corrupt every Purified Seal without a Champion. Activate: Destroy any one Marker type.",
-    "hasGlobalAbility": true,
-    "effect": "corrupt_undefended",
+    "ability": "Champion. Flip: Corrupt any Purified Seal without a Champion. Activate: Destroy any 1 Marker type.",
+    "hasSealTargetAbility": true,
+    "sealEffect": "DARK",
     "hasActivate": true
   },
   {
@@ -309,7 +309,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 1,
     "isChampion": false,
-    "ability": "During the Flip step, +4 Power. Flip: Transfer all Power Markers in play to this creature.",
+    "ability": "During the Flip step, +4 Power. Flip: Transfer all Power Markers in play to this Creature.",
     "hasGlobalAbility": true,
     "effect": "siphon_power_only",
     "flipStepBonusPower": 4
@@ -320,8 +320,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 2,
     "isChampion": false,
-    "ability": "During the Flip step, +4 Power. Flip: All players must choose and sacrifice a creature in Play.",
-    "hasLustSealEffect": true,
+    "ability": "During the Flip step, +4 Power. Flip: All players must choose and Sacrifice a Creature in play.",
     "flipStepBonusPower": 4
   },
   {
@@ -330,7 +329,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 3,
     "isChampion": false,
-    "ability": "During the battle step, +3 Power. Flip: Place a -2 Weakness Marker on any creature with Power equal to or greater than this creature.",
+    "ability": "During the Battle step, +3 Power. Flip: Place a -2 Weakness Marker on any Creature in play with a Power Value equal to or greater than this Creature.",
     "hasTargetedAbility": true,
     "effect": "place_weakness",
     "targetType": "creature_power_gte",
@@ -343,7 +342,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 4,
     "isChampion": false,
-    "ability": "Unaffected by creature abilities. Flip: Place a -2 Weakness Marker on any creature. Final Act: While in Limbo, you may move this creature into the Graveyard to nullify the activation of any creature ability.",
+    "ability": "Unaffected by Creature abilities. Flip: Place a -2 Weakness Marker on any Creature. Final Act: While in Limbo, you may move this Creature into the Graveyard to Nullify the activation of any Creature ability.",
     "abilityImmune": true,
     "hasLimboAbility": true,
     "hasTargetedAbility": true,
@@ -357,7 +356,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 5,
     "isChampion": false,
-    "ability": "Flip: Cannot be destroyed by battle this turn. Activate: Transfer all Power Markers in play to this creature.",
+    "ability": "Flip: Cannot be destroyed by Battle this turn. Activate: Transfer all Power Markers in play to this Creature.",
     "hasActivate": true
   },
   {
@@ -366,7 +365,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 6,
     "isChampion": false,
-    "ability": "Flip: Place a -3 Weakness Marker on any creature in play. Final Act: While in Limbo, you may move this creature into the Graveyard to place a -3 Weakness Marker on any creature in play.",
+    "ability": "Flip: Place a -3 Weakness Marker on any Creature in play. Final Act: While in Limbo, you may move this Creature into the Graveyard and place a -3 Weakness Marker on any Creature in play.",
     "hasLimboAbility": true,
     "hasTargetedAbility": true,
     "effect": "place_weakness",
@@ -379,7 +378,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 7,
     "isChampion": true,
-    "ability": "Champion. Flip: Place a -1 Weakness Marker on each enemy creature in play . Activate: Destroy any creature in play that has a Weakness Marker.",
+    "ability": "Champion. Flip: Place a -1 Weakness Marker on each enemy Creature in play. Activate: Destroy any Creature in play that has a Weakness Marker on it.",
     "hasActivate": true,
     "markerWeakness": 1
   },
@@ -389,7 +388,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 1,
     "isChampion": false,
-    "ability": "Cannot battle or be battled. Flip: Place a +3 Power Marker on any creature. Sacrifice this creature at the end of the round.",
+    "ability": "Cannot Battle or be Battled. Flip: Place a +3 Power Marker on any Creature. Sacrifice this Creature at the end of the Round.",
     "hasTargetedAbility": true,
     "effect": "place_power",
     "targetType": "creature",
@@ -403,7 +402,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 2,
     "isChampion": false,
-    "ability": "During the battle step, +3 Power. Haste: Resolve battle before Flip abilities. Any creature battling this creature has its Flip ability nullified.",
+    "ability": "During the Battle step, +3 Power. Haste: Resolve Battle before Flip abilities. Any Creature Battling this Creature has its Flip ability Nullified.",
     "hasHaste": true,
     "battleStepBonusPower": 3
   },
@@ -413,8 +412,8 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 3,
     "isChampion": false,
-    "ability": "During the battle step,+2 Power. Any creature that battles this creature is destroyed at the end of the round.",
-    "battleStepBonusPower": 2,
+    "ability": "During the Battle step, +3 Power. Any Creature that Battles this Creature is destroyed at the end of the round.",
+    "battleStepBonusPower": 3,
     "destroyAttackerEndOfRound": true
   },
   {
@@ -423,10 +422,10 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 4,
     "isChampion": false,
-    "ability": "Flip: Destroy any creature with a Power Value of 3 or less. Final Act: While in Limbo, you may move this creature into the Graveyard and place a Champion on top of its owner's deck.",
+    "ability": "Flip: Destroy any one Creature. At the end of the round place a +2 Power Marker on this Creature. Final Act: While in Limbo, you may move this Creature into the Graveyard and place a Champion on top of its owner's deck.",
     "hasTargetedAbility": true,
     "effect": "destroy",
-    "targetType": "creature_pv_lte_3",
+    "targetType": "creature",
     "hasLimboAbility": true
   },
   {
@@ -435,7 +434,7 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 5,
     "isChampion": false,
-    "ability": "Haste: Resolve battle before Flip abilities. Any creature that battles this creature is placed on top of its owner’s deck.",
+    "ability": "Haste: Resolve Battle before Flip abilities. Any Creature that Battles this Creature is placed on top of its owner’s deck.",
     "hasHaste": true
   },
   {
@@ -444,11 +443,11 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 6,
     "isChampion": false,
-    "ability": "During the battle step,+1 Power. Flip: Return any creature in play to the top of its owner’s deck.",
+    "ability": "During the Battle step, +2 Power. Flip: Return any Creature in play to the top of its owner’s deck.",
     "hasTargetedAbility": true,
     "effect": "return",
     "targetType": "creature",
-    "battleStepBonusPower": 1
+    "battleStepBonusPower": 2
   },
   {
     "name": "Lord Alaric",
@@ -456,10 +455,10 @@ export const DARK_POOL: CardData[] = [
     "type": "Creature",
     "power": 7,
     "isChampion": true,
-    "ability": "Champion. +2 Power, for each other Vampyre in play. Flip: Return any Champion to the top of its owner’s deck.",
+    "ability": "Champion. +2 Power, for each other Vampyr in play. Flip: Return any Creature to the top of its owner's deck.",
     "hasTargetedAbility": true,
     "effect": "return",
-    "targetType": "champion",
+    "targetType": "creature",
     "dynamicFactionPowerBonus": {
       "faction": "Vampyre",
       "bonusPerCard": 2,

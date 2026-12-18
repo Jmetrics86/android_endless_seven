@@ -61,7 +61,7 @@ describe('Card Matchups & Critical Edge Cases', () => {
       expect(harness.controller.seals[1].champion).toBeNull();
       expect(harness.controller.seals[1].alignment).toBe(Alignment.LIGHT);
       expect(harness.controller.playerDeck.length).toBe(1);
-      expect(harness.controller.playerDeck[0].name).toBe('Bella');
+      expect(harness.controller.playerDeck[0].name).toBe('Bella Winterfang');
     });
   });
 
@@ -96,28 +96,28 @@ describe('Card Matchups & Critical Edge Cases', () => {
       expect(harness.controller.seals[0].alignment).toBe(Alignment.NEUTRAL);
     });
 
-    it('Step Power Bonus: Varg (+5 Flip) vs Tarkidos (9 Base)', () => {
+    it('Step Power Bonus: Varg (+4 Flip) vs Tarkidos (9 Base)', () => {
       const varg = createCard('Varg Greyback', false);
       const tarkidos = createCard('Tarkidos', true);
 
-      const vargPower = CombatManager.getEffectivePower(varg, 'flip', false); // 3 + 5 = 8
+      const vargPower = CombatManager.getEffectivePower(varg, 'flip', false); // 3 + 4 = 7
       const tarkidosPower = CombatManager.getEffectivePower(tarkidos, 'flip', false); // 9
 
-      expect(vargPower).toBe(8);
+      expect(vargPower).toBe(7);
       expect(tarkidosPower).toBe(9);
       expect(tarkidosPower).toBeGreaterThan(vargPower);
     });
 
-    it('Step Power Bonus: Luna (+4 Battle) vs Valerius (+3 Battle)', () => {
-      const luna = createCard('Luna', false); // 2 + 4 = 6
+    it('Step Power Bonus: Luna (+3 Battle) vs Valerius (+3 Battle)', () => {
+      const luna = createCard('Luna', false); // 2 + 3 = 5
       const valerius = createCard('Valerius Nightshade', true); // 2 + 3 = 5
 
       const lunaPower = CombatManager.getEffectivePower(luna, 'battle', false);
       const valeriusPower = CombatManager.getEffectivePower(valerius, 'battle', false);
 
-      expect(lunaPower).toBe(6);
+      expect(lunaPower).toBe(5);
       expect(valeriusPower).toBe(5);
-      expect(lunaPower).toBeGreaterThan(valeriusPower);
+      expect(lunaPower).toBe(valeriusPower);
     });
   });
 
@@ -188,8 +188,8 @@ describe('Card Matchups & Critical Edge Cases', () => {
       expect(grelyn.data.boardPresencePowerMarkers).toBe(2);
       // Oriel: 2 Celestials total -> +4
       expect(oriel.data.boardPresencePowerMarkers).toBe(4);
-      // Valtarious: 1 other Lycan -> +2
-      expect(val.data.boardPresencePowerMarkers).toBe(2);
+      // Valtarious: 2 Lycans total (including self) -> +4
+      expect(val.data.boardPresencePowerMarkers).toBe(4);
     });
 
     it('strips board presence power markers when a card is bounced or destroyed', () => {

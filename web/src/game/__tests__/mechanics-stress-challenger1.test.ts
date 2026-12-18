@@ -63,9 +63,10 @@ describe('Mechanics Stress Challenger 1 — Web Engine Verification', () => {
       await harness.controller.resolveSeal(0);
 
       // Noble defeats Oriel in Step C Combat.
-      // In Step E, Noble (Champion) ascends to Champion the seal.
+      // Noble the Great is no longer a Champion, so he claims the seal alignment and remains on the battlefield.
       expect(harness.controller.enemyBattlefield[0]).toBeNull();
-      expect(harness.controller.seals[0].champion?.data.name).toBe('Noble the Great');
+      expect(harness.controller.seals[0].champion).toBeNull();
+      expect(harness.controller.playerBattlefield[0]).toBe(pNoble);
       const orielCasualty = harness.controller.enemyGraveyard.some(c => c.data.name === 'Oriel the Bold') ||
         harness.controller.enemyLimbo.some(c => c.data.name === 'Oriel the Bold');
       expect(orielCasualty).toBe(true);
@@ -131,25 +132,23 @@ describe('Mechanics Stress Challenger 1 — Web Engine Verification', () => {
       expect(harness.controller.seals[0].champion?.data.name).toBe('Tarkidos');
     });
 
-    it('Zelus (3+3=6) vs Luna (2+4=6) results in mutual destruction', async () => {
+    it('Zelus (3+3=6) vs Luna (2+3=5) results in Zelus defeating Luna', async () => {
       harness.controller.seals[0].alignment = Alignment.NEUTRAL;
       const pZelus = createCard('Zelus', false, { faceUp: false });
       const eLuna = createCard('Luna', true, { faceUp: false });
 
       expect(CombatManager.getEffectivePower(pZelus, 'battle', false)).toBe(6);
-      expect(CombatManager.getEffectivePower(eLuna, 'battle', false)).toBe(6);
+      expect(CombatManager.getEffectivePower(eLuna, 'battle', false)).toBe(5);
 
       harness.controller.playerBattlefield[0] = pZelus;
       harness.controller.enemyBattlefield[0] = eLuna;
 
       await harness.controller.resolveSeal(0);
 
-      // Both cards destroyed
-      expect(harness.controller.playerBattlefield[0]).toBeNull();
+      // Zelus (6) defeats Luna (5)
+      expect(harness.controller.playerBattlefield[0]).toBe(pZelus);
       expect(harness.controller.enemyBattlefield[0]).toBeNull();
-
-      console.log(`[Zelus vs Luna Result] laneAbilityDestruction: ${harness.controller.laneAbilityDestruction[0]}, sealAlignment: ${harness.controller.seals[0].alignment}`);
-      expect(harness.controller.seals[0].alignment).toBe(Alignment.NEUTRAL);
+      expect(harness.controller.seals[0].alignment).toBe(Alignment.LIGHT);
     });
   });
 

@@ -1569,7 +1569,7 @@ export class PhaseManager {
             }
             this.controller.pendingAbilityData = null;
             (this.controller.abilityManager as any).metatronResolve = null;
-            this.controller.updateState({ instructionText: '' });
+            this.controller.updateState({ instructionText: '', currentPhase: Phase.RESOLUTION });
           }
           
           this.controller.addLog(`Duplicate Rule: player controls multiple ${name}s. Keeping ${survivor.card.data.name} and sacrificing others.`);

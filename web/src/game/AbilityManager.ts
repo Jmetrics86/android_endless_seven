@@ -851,7 +851,7 @@ export class AbilityManager {
       source.data.hasActivatedThisRound = true;
     }
 
-    if (effect === 'metatron_select_type') {
+    if (effect === 'metatron_select_type' || effect === 'select_duplicate_to_keep') {
       if (this.metatronResolve) {
         this.metatronResolve(target);
         this.metatronResolve = null;
@@ -1335,7 +1335,7 @@ export class AbilityManager {
         });
         this.moveToGraveyard(card);
       } else {
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
       }
       return;
     }
@@ -1348,7 +1348,7 @@ export class AbilityManager {
       const validTargets = [...new Set(this.controller.cardsThatBattledThisRound)].filter(inPlay);
       if (validTargets.length === 0) {
         this.controller.addLog("Karlyah: No cards that battled this turn are still in play.");
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
         return;
       }
       this.controller.updateState({
@@ -1368,7 +1368,7 @@ export class AbilityManager {
       const enemyDeck = card.data.isEnemy ? this.controller.playerDeck : this.controller.enemyDeck;
       if (enemyLimbo.length === 0) {
         this.controller.addLog("Golgothane: Enemy has no creatures in Limbo to shuffle.");
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
         return;
       }
       this.controller.addLog(`Golgothane: Shuffling all ${enemyLimbo.length} enemy creatures from Limbo back into their deck.`);
@@ -1380,7 +1380,7 @@ export class AbilityManager {
       }
       enemyDeck.sort(() => Math.random() - 0.5);
       this.moveToGraveyard(card);
-      this.controller.updateState({ currentPhase: Phase.PREP });
+      this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
       this.syncBoardPresencePowerMarkers();
       return;
     }
@@ -1390,7 +1390,7 @@ export class AbilityManager {
         .filter(c => c !== null && (c as CardEntity).data.faceUp && (c as CardEntity).data.isChampion) as CardEntity[];
       if (champions.length === 0) {
         this.controller.addLog("Kaelarion: No Champions in play to target.");
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
         return;
       }
       this.controller.updateState({
@@ -1409,7 +1409,7 @@ export class AbilityManager {
       const targets = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)].filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
       if (targets.length === 0) {
         this.controller.addLog("Alistar Elren: No creatures in play to target.");
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
         return;
       }
       this.controller.updateState({
@@ -1429,7 +1429,7 @@ export class AbilityManager {
         .filter(c => c !== null && (c as CardEntity).data.faceUp && (c as CardEntity).data.faction === 'Lycan') as CardEntity[];
       if (lycans.length === 0) {
         this.controller.addLog("Valtarious: No Lycan creatures in play to target.");
-        this.controller.updateState({ currentPhase: Phase.PREP });
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
         return;
       }
       if (card.data.isEnemy) {

@@ -1219,22 +1219,28 @@ export class GameController implements IGameController {
       this.addLog(`Seal ${idx + 1} is locked and cannot be changed.`);
       return;
     }
+    const previousAlignment = this.seals[idx].alignment;
+    const willChange = previousAlignment !== status;
+
     // Anakim the Wise Ward Marker: Prevents influence change or ascension on this seal
-    if (this.seals[idx].hasWard && (status === Alignment.LIGHT || status === Alignment.DARK)) {
+    if (this.seals[idx].hasWard && willChange && (status === Alignment.LIGHT || status === Alignment.DARK)) {
       this.seals[idx].setWard(false);
       this.addLog(`Ward Marker on Seal ${idx + 1} absorbs the influence change!`);
       return;
     }
-    // Luna: Final Act: Only when Seal has no Champion; optional — you may move Luna to Graveyard to nullify.
+
+    // Luna: Final Act: Only when Seal has no Champion and opponent is changing influence; optional — you may move Luna to Graveyard to nullify.
+    const pAlign = this.state.playerAlignment;
+    const eAlign = pAlign === Alignment.LIGHT ? Alignment.DARK : Alignment.LIGHT;
+    const isClaimByEnemy = status === eAlign;
+    const isInfluenceChange = willChange && (status === Alignment.LIGHT || status === Alignment.DARK);
     const sealWithoutChampion = !this.seals[idx].champion;
-    const lunaCard = sealWithoutChampion
-      ? [...this.playerLimbo, ...this.enemyLimbo].find(c => c.data.name === "Luna" && c.data.isEnemy !== (status === Alignment.DARK) && !c.data.isHeldForRound)
+    const lunaCard = sealWithoutChampion && isInfluenceChange
+      ? [...this.playerLimbo, ...this.enemyLimbo].find(c => c.data.name === "Luna" && c.data.isEnemy !== isClaimByEnemy && !c.data.isHeldForRound)
       : null;
     if (lunaCard) {
       const isEnemyLuna = lunaCard.data.isEnemy;
       if (isEnemyLuna) {
-        const pAlign = this.state.playerAlignment;
-        const eAlign = pAlign === Alignment.LIGHT ? Alignment.DARK : Alignment.LIGHT;
         if (shouldEnemyUseLuna(idx, status, this.seals, pAlign, eAlign)) {
           this.abilityManager.moveToGraveyard(lunaCard);
           this.addLog(`Enemy uses Luna from Limbo to nullify the influence change.`);
@@ -1247,7 +1253,7 @@ export class GameController implements IGameController {
           decisionMessage: 'Your opponent is changing a Seal\'s influence. Use Luna from your Limbo to nullify this? (Luna is moved to your Graveyard.)'
         });
         const choice = await new Promise<'yes' | 'skip' | 'hold'>(resolve => { (this as any).nullifyCallback = resolve; });
-        this.updateState({ decisionContext: undefined, decisionMessage: undefined });
+        this.updateState({ decisionContext: undefined, decisionMessage: undefined, instructionText: '' });
         if (choice === 'yes') {
           this.abilityManager.moveToGraveyard(lunaCard);
           this.addLog(`Luna is moved to the Graveyard to nullify the influence change.`);
@@ -1255,13 +1261,10 @@ export class GameController implements IGameController {
         } else if (choice === 'hold') {
           lunaCard.data.isHeldForRound = true;
           this.addLog(`Luna is held for the rest of the round.`);
-          return;
         }
       }
     }
 
-    const previousAlignment = this.seals[idx].alignment;
-    const willChange = previousAlignment !== status;
     if (willChange && (status === Alignment.LIGHT || status === Alignment.DARK) && cause) {
       const verb = status === Alignment.LIGHT ? 'Purified' : 'Corrupted';
       this.addLog(`Seal ${idx + 1} ${verb} by ${cause.type} (card: ${cause.cardName}).`);

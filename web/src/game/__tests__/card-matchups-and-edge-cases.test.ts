@@ -43,25 +43,35 @@ describe('Card Matchups & Critical Edge Cases', () => {
       expect(harness.controller.enemyGraveyard).toContain(alaric);
     });
 
-    it('Lord Alaric returns Bella from a Seal to top of player deck', () => {
+    it('Championing Avatar Bella is immune to Creature Lord Alaric, while non-Avatar Champion Lucian is returned', () => {
       const alaric = createCard('Lord Alaric', true);
       const bella = createCard('Bella', false, { powerMarkers: 2 });
+      const lucian = createCard('Lucian Blackwood', false);
 
       ScenarioBuilder.create(harness)
         .withEnemyCard(0, alaric)
         .withSeal(1, { alignment: Alignment.LIGHT, champion: bella })
+        .withSeal(2, { alignment: Alignment.LIGHT, champion: lucian })
         .withPlayerDeck([])
         .build();
 
+      // Avatar Championing a Seal is unaffected by Creature abilities (Rulebook p.4-5)
       harness.abilityManager.applyAbilityEffect(bella, {
         source: alaric,
         effect: 'return'
       });
+      expect(harness.controller.seals[1].champion).toBe(bella);
+      expect(harness.controller.playerDeck.length).toBe(0);
 
-      expect(harness.controller.seals[1].champion).toBeNull();
-      expect(harness.controller.seals[1].alignment).toBe(Alignment.LIGHT);
+      // Standard Creature Champion on a Seal IS returned by Lord Alaric
+      harness.abilityManager.applyAbilityEffect(lucian, {
+        source: alaric,
+        effect: 'return'
+      });
+      expect(harness.controller.seals[2].champion).toBeNull();
+      expect(harness.controller.seals[2].alignment).toBe(Alignment.LIGHT);
       expect(harness.controller.playerDeck.length).toBe(1);
-      expect(harness.controller.playerDeck[0].name).toBe('Bella Winterfang');
+      expect(harness.controller.playerDeck[0].name).toBe('Lucian Blackwood');
     });
   });
 

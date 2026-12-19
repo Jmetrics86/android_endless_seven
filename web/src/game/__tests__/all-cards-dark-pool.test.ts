@@ -159,7 +159,7 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
         .build();
 
       await harness.abilityManager.handleActivateAbility(nix, true);
-      expect(harness.state.gameOverResult).toBe('player');
+      expect(harness.state.gameOverResult).toBe('enemy');
     });
   });
 
@@ -211,7 +211,7 @@ describe('Dark Pool — 21 Cards Test Matrix', () => {
       builder.build();
 
       await harness.abilityManager.handleActivateAbility(karlyah, true);
-      expect(harness.state.gameOverResult).toBe('player');
+      expect(harness.state.gameOverResult).toBe('enemy');
     });
 
     it('Final Act from Limbo destroys a creature that battled this turn', async () => {

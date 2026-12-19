@@ -100,7 +100,7 @@ export class AbilityManager {
       const inPlay = (this.controller?.playerBattlefield?.includes(card) ?? false) ||
                      (this.controller?.enemyBattlefield?.includes(card) ?? false) ||
                      (this.controller?.seals?.some(s => s.champion === card) ?? false);
-      return inPlay && card.data.faceUp && !card.data.hasActivatedThisRound;
+      return inPlay && card.data.faceUp && !card.data.hasActivatedThisRound && !card.data.isSuppressed;
     } else if (item.requiredLocation === 'limbo') {
       const inLimbo = (this.controller?.playerLimbo?.includes(card) ?? false) ||
                       (this.controller?.enemyLimbo?.includes(card) ?? false);
@@ -108,6 +108,10 @@ export class AbilityManager {
     }
     return false;
   }
+
+  private static readonly MANUAL_LIMBO_ABILITY_CARDS = new Set([
+    'Tarkidos', 'Karlyah', 'Golgothane', 'Kaelarion', 'Alistar Elren', 'Valtarious'
+  ]);
 
   public getQueuedAbilities(isPlayer: boolean = true): QueuedAbility[] {
     const list: QueuedAbility[] = [];
@@ -127,9 +131,9 @@ export class AbilityManager {
       }
     }
 
-    // 2. Discover active Limbo cards
+    // 2. Discover active Limbo cards with manual Final Act triggers
     for (const card of limboCards) {
-      if (card && (card.data.hasLimboAbility || ['Tarkidos', 'Karlyah', 'Golgothane', 'Kaelarion', 'Alistar Elren'].includes(card.data.name))) {
+      if (card && AbilityManager.MANUAL_LIMBO_ABILITY_CARDS.has(card.data.name)) {
         if (!list.some(q => q.sourceCard === card && q.abilityType === 'limbo')) {
           list.push({
             id: `limbo_${card.data.name}_${card.mesh?.id || Math.random()}`,
@@ -146,9 +150,9 @@ export class AbilityManager {
       }
     }
 
-    // 3. Discover active Board cards with Activate abilities
+    // 3. Discover active Board cards with Activate abilities (not Flip-only targeted abilities)
     for (const card of boardCards) {
-      if (card && card.data && (card.data.hasActivate || card.data.hasTargetedAbility || card.data.name === 'Bogva') && !card.data.hasActivatedThisRound) {
+      if (card && card.data && (card.data.hasActivate || card.data.name === 'Bogva') && !card.data.hasActivatedThisRound && !card.data.isSuppressed) {
         if (!list.some(q => q.sourceCard === card && q.abilityType === 'activate')) {
           list.push({
             id: `activate_${card.data.name}_${card.mesh?.id || Math.random()}`,
@@ -186,12 +190,12 @@ export class AbilityManager {
     if (item.abilityType === 'limbo') {
       await this.handleLimboAbility(card);
     } else {
-      if (card.data.hasActivate) {
+      if (card.data.name === 'Bogva') {
+        await this.handleBogvaDestroyAction(card, isAI);
+      } else if (card.data.hasActivate) {
         await this.handleActivateAbility(card, isAI);
       } else if (card.data.hasTargetedAbility) {
         await this.handleTargetedAbility(card, isAI);
-      } else if (card.data.name === 'Bogva') {
-        await this.handleBogvaDestroyAction(card, isAI);
       }
     }
     return true;
@@ -212,7 +216,8 @@ export class AbilityManager {
     const isChampioning = this.controller?.seals?.some(s => s.champion === target) ?? false;
     if (isChampioning) {
       if (target.data.type === 'God') return true;
-      if (target.data.type === 'Avatar' && source.data.type === 'Creature') return true;
+      const isAvatar = target.data.type === 'Avatar' || target.data.type === 'Oathbringer' || target.data.type === 'Graveborn';
+      if (isAvatar && source.data.type === 'Creature') return true;
     }
     if (source.data.type === 'Creature' && target.data.abilityImmune) return true; // Belphegor
     if (source.data.type !== 'Creature') return false;
@@ -258,7 +263,8 @@ export class AbilityManager {
       return;
     }
     if (winner.data.name === "Noble the Great" || winner.data.name === "Noble The Great") {
-      const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)].filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
+      const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
+        .filter(c => c !== null && c !== winner && (c as CardEntity).data.faceUp && !this.isImmuneToAbilities(c as CardEntity, winner)) as CardEntity[];
       if (allBoard.length === 0) return;
       const isAI = winner.data.isEnemy;
       if (isAI) {
@@ -305,7 +311,8 @@ export class AbilityManager {
         });
       }
     } else if (effect === 'siphon_power_only') {
-      const allCards = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)].filter(c => c !== null && c !== source && (c as CardEntity).data.faceUp) as CardEntity[];
+      const allCards = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
+        .filter(c => c !== null && c !== source && (c as CardEntity).data.faceUp && !this.isImmuneToAbilities(c as CardEntity, source)) as CardEntity[];
       let totalP = 0;
       allCards.forEach(c => {
         totalP += c.data.powerMarkers;
@@ -501,7 +508,7 @@ export class AbilityManager {
       if (count >= 4 && hasChampionOnSeal) {
         if (source && source.data) source.data.hasActivatedThisRound = true;
         this.controller.addLog(`Dawn: 4+ Oathbringers in play and a Champion on a Seal — you win!`);
-        (this.controller as any).phaseManager.finalizeGame("Dawn (4 Oathbringers + Champion on Seal)");
+        (this.controller as any).phaseManager.finalizeGame("Dawn (4 Oathbringers + Champion on Seal)", isEnemy ? 'enemy' : 'player');
         return;
       }
       this.controller.addLog(`Dawn activates (${count} Oathbringers in play, Champion on Seal: ${hasChampionOnSeal}).`);
@@ -537,7 +544,7 @@ export class AbilityManager {
     // 3. Calmadious (formerly The Almighty) / Skarados (formerly The Destroyer) / Metatron (formerly Seraphim): Destroy all/one marker type(s)
     if (source.data.name === "Calmadious" || source.data.name === "Skarados" || source.data.name === "Metatron") {
       const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
-        .filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
+        .filter(c => c !== null && (c as CardEntity).data.faceUp && !this.isImmuneToAbilities(c as CardEntity, source)) as CardEntity[];
       const isAlmightyOrDestroyer = source.data.name === "Calmadious" || source.data.name === "Skarados";
       
       const key = (choice: 'power' | 'weakness') => choice === 'power' ? 'powerMarkers' : 'weaknessMarkers';
@@ -595,8 +602,13 @@ export class AbilityManager {
           return;
         }
         if (isAI) {
-          const target = validTargets[0];
-          const choice: 'power' | 'weakness' = target.data.powerMarkers > 0 ? 'power' : 'weakness';
+          const enemyWithPower = validTargets.find(c => c.data.isEnemy !== source.data.isEnemy && c.data.powerMarkers > 0);
+          const allyWithWeakness = validTargets.find(c => c.data.isEnemy === source.data.isEnemy && c.data.weaknessMarkers > 0);
+          const target = enemyWithPower || allyWithWeakness || validTargets[0];
+          const choice: 'power' | 'weakness' =
+            target.data.isEnemy !== source.data.isEnemy
+              ? (target.data.powerMarkers > 0 ? 'power' : 'weakness')
+              : (target.data.weaknessMarkers > 0 ? 'weakness' : 'power');
           const count = target.data[key(choice)];
           target.data[key(choice)] = 0;
           target.updateVisualMarkers();
@@ -658,7 +670,7 @@ export class AbilityManager {
       if (sealsWithChampion >= 5) {
         if (source && source.data) source.data.hasActivatedThisRound = true;
         this.controller.addLog(`${source.data.name}: You control ${sealsWithChampion} Seals with Champions — you win!`);
-        (this.controller as any).phaseManager.finalizeGame("Five Seals with Champions");
+        (this.controller as any).phaseManager.finalizeGame("Five Seals with Champions", isEnemy ? 'enemy' : 'player');
         return;
       }
       this.controller.addLog(`${source.data.name} activates (${sealsWithChampion}/5 Seals with Champions).`);
@@ -672,7 +684,7 @@ export class AbilityManager {
       if (sealsWithChampion >= 5) {
         if (source && source.data) source.data.hasActivatedThisRound = true;
         this.controller.addLog(`${source.data.name}: You control ${sealsWithChampion} Seals with Champions — you win!`);
-        (this.controller as any).phaseManager.finalizeGame("Five Seals with Champions");
+        (this.controller as any).phaseManager.finalizeGame("Five Seals with Champions", isEnemy ? 'enemy' : 'player');
         return;
       }
       this.controller.addLog(`${source.data.name} activates (${sealsWithChampion}/5 Seals with Champions).`);
@@ -687,7 +699,7 @@ export class AbilityManager {
       if (gravebornCount >= 4 && hasChampionOnSeal) {
         if (source && source.data) source.data.hasActivatedThisRound = true;
         this.controller.addLog(`${source.data.name}: 4+ Graveborn in play and a Champion on a Seal — you win!`);
-        (this.controller as any).phaseManager.finalizeGame("Graveborn (4 Graveborn + Champion on Seal)");
+        (this.controller as any).phaseManager.finalizeGame("Graveborn (4 Graveborn + Champion on Seal)", isEnemy ? 'enemy' : 'player');
         return;
       }
       this.controller.addLog(`${source.data.name} activates (${gravebornCount} Graveborn, Champion on Seal: ${hasChampionOnSeal}).`);
@@ -744,7 +756,7 @@ export class AbilityManager {
     // 9. Ulfric Thorne (formerly Beta): Activate = Place a +2 Power Marker on any creature.
     if (source.data.name === "Ulfric Thorne") {
       const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
-        .filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
+        .filter(c => c !== null && (c as CardEntity).data.faceUp && !this.isImmuneToAbilities(c as CardEntity, source)) as CardEntity[];
       if (allBoard.length === 0) return;
       if (isAI) {
         const allies = allBoard.filter(c => c.data.isEnemy === source.data.isEnemy);
@@ -771,7 +783,7 @@ export class AbilityManager {
     // 10. Mammon (formerly Greed): Activate = Transfer all Power Markers in play to this creature.
     if (source.data.name === "Mammon") {
       const allBoard = [...this.controller.playerBattlefield, ...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion)]
-        .filter(c => c !== null && c !== source && (c as CardEntity).data.faceUp) as CardEntity[];
+        .filter(c => c !== null && c !== source && (c as CardEntity).data.faceUp && !this.isImmuneToAbilities(c as CardEntity, source)) as CardEntity[];
       let transferred = 0;
       allBoard.forEach(c => {
         transferred += c.data.powerMarkers;
@@ -783,6 +795,12 @@ export class AbilityManager {
       if (source && source.data) source.data.hasActivatedThisRound = true;
       this.controller.addLog(`${source.data.name} transfers all ${transferred} Power Markers in play to itself.`);
       this.afterBulkPowerMarkersCleared();
+      return;
+    }
+
+    // 11. Bogva: Activate = Destroy any Creature in play with a Weakness Marker on it.
+    if (source.data.name === "Bogva") {
+      await this.handleBogvaDestroyAction(source, isAI);
       return;
     }
   }
@@ -877,19 +895,17 @@ export class AbilityManager {
       return;
     }
     
-    if (this.isImmuneToAbilities(target, source)) {
-      this.controller.addLog(`${target.data.name} is immune to ${source.data.name}'s ability`);
-      return;
-    }
-
-    if (target.data.isInvincible && effect !== 'destroy_marker' && effect !== 'return' && effect !== 'return_champion_to_deck') return;
-
     if (effect === 'sentinel_absorb') {
       const powerValue = target.data.power;
       source.data.powerMarkers += powerValue;
       source.updateVisualMarkers();
       this.controller.addLog(`${source.data.name} gains ${powerValue} Power Markers from ${target.data.name}'s Power Value in Limbo.`);
       this.syncBoardPresencePowerMarkers();
+      return;
+    }
+
+    if (this.isImmuneToAbilities(target, source)) {
+      this.controller.addLog(`${target.data.name} is immune to ${source.data.name}'s ability`);
       return;
     }
 
@@ -1311,6 +1327,12 @@ export class AbilityManager {
 
   public async handleLimboAbility(card: CardEntity) {
     if (card.data.name === "Tarkidos") {
+      const validSeals = this.controller.seals.filter(s => !s.champion);
+      if (validSeals.length === 0) {
+        this.controller.addLog("Tarkidos: No Seals without a Champion to Purify.");
+        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
+        return;
+      }
       this.controller.updateState({
         currentPhase: Phase.SEAL_TARGETING,
         instructionText: "Tarkidos: Select a Seal without a Champion to Purify."
@@ -1318,8 +1340,8 @@ export class AbilityManager {
       this.controller.zoomOut();
       const targetIdx = await new Promise<number>((resolve) => {
         (this.controller as any).sealSelectionCallback = (idx: number) => {
-          const seal = this.controller.seals[idx];
-          if (!seal.champion) {
+          const seal = idx >= 0 && idx < this.controller.seals.length ? this.controller.seals[idx] : null;
+          if (seal && !seal.champion) {
             resolve(idx);
           } else {
             this.controller.addLog("Invalid target for Tarkidos.");
@@ -1328,15 +1350,17 @@ export class AbilityManager {
         };
       });
 
-      if (targetIdx !== -1) {
+      if (targetIdx >= 0 && targetIdx < this.controller.seals.length) {
         await this.controller.claimSeal(targetIdx, Alignment.LIGHT, {
           type: 'ability',
           cardName: card.data.name
         });
         this.moveToGraveyard(card);
-      } else {
-        this.controller.updateState({ currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP });
       }
+      this.controller.updateState({
+        currentPhase: ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP,
+        instructionText: ''
+      });
       return;
     }
 
@@ -1550,6 +1574,9 @@ export class AbilityManager {
 
 
   public async checkNullify(source: CardEntity): Promise<boolean> {
+    // Card copy (Samyaza & Belphegor): "Nullify the activation of any Creature ability."
+    if (source.data.type !== 'Creature') return false;
+
     const isEnemy = source.data.isEnemy;
     const opponentLimbo = isEnemy ? this.controller.playerLimbo : this.controller.enemyLimbo;
     const nullifier = opponentLimbo.find((c) => (c.data.name === 'Samyaza' || c.data.name === 'Belphegor') && !c.data.isHeldForRound);
@@ -1575,7 +1602,13 @@ export class AbilityManager {
       (this.controller as any).nullifyCallback = resolve;
     });
 
-    this.controller.updateState({ decisionContext: undefined, decisionMessage: undefined });
+    const nextPhase = ((this.controller as any).currentResolvingSealIndex ?? -1) !== -1 ? Phase.RESOLUTION : Phase.PREP;
+    this.controller.updateState({
+      currentPhase: nextPhase,
+      instructionText: '',
+      decisionContext: undefined,
+      decisionMessage: undefined
+    });
 
     if (choice === 'yes') {
       this.controller.addLog(`Player uses ${nullifier.data.name} from Limbo to Nullify ${source.data.name}'s ability!`);

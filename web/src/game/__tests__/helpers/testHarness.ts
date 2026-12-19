@@ -561,7 +561,6 @@ export function createTestHarness(initialPlayerAlignment: Alignment = Alignment.
       controller.pendingAbilityData = null;
       controller.nullifyCallback = null;
       controller.sealSelectionCallback = null;
-      vi.clearAllMocks();
     }
   };
 }

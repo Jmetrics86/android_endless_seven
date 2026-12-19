@@ -314,8 +314,12 @@ export class PhaseManager {
       }
     }
 
-    // End-of-round cleanup effects (e.g., Wild Wolf, Delta)
-    await this.cleanupEndOfRoundEffects();
+    this.controller.currentResolvingSealIndex = -1;
+
+    // End-of-round cleanup effects (e.g., Wild Wolf, Delta, Duplicate Rule)
+    if (this.controller.state.currentPhase !== Phase.GAME_OVER) {
+      await this.cleanupEndOfRoundEffects();
+    }
     
     if (this.controller.state.currentPhase !== Phase.GAME_OVER) {
       // Reset camera
@@ -334,16 +338,16 @@ export class PhaseManager {
         const eCount = this.controller.seals.filter(s => s.alignment === eAlign).length;
         
         if (pCount === eCount && this.controller.state.currentRound === 3) {
-          const pChamps = this.controller.seals.filter(s => s.alignment === pAlign && s.champion !== null).length;
-          const eChamps = this.controller.seals.filter(s => s.alignment === eAlign && s.champion !== null).length;
+          const pChamps = this.controller.seals.filter(s => s.champion !== null && !s.champion.data.isEnemy).length;
+          const eChamps = this.controller.seals.filter(s => s.champion !== null && s.champion.data.isEnemy).length;
           
           this.controller.addLog(`Round 3 ended in a ${pCount}-${eCount} tie.`);
           this.controller.addLog(`Tie-breaker: Seals controlled by Champions (Player: ${pChamps}, Enemy: ${eChamps})`);
           
           if (pChamps > eChamps) {
-            this.finalizeGame("Champion Tie-breaker");
+            this.finalizeGame("Champion Tie-breaker", 'player');
           } else if (eChamps > pChamps) {
-            this.finalizeGame("Champion Tie-breaker");
+            this.finalizeGame("Champion Tie-breaker", 'enemy');
           } else {
             this.controller.addLog("Champions count is also tied! Entering Round 4 Sudden Death...");
             this.controller.state.currentRound++;
@@ -414,6 +418,7 @@ export class PhaseManager {
           c.data.faceUp = true;
           c.updateVisualMarkers();
         });
+        this.controller.abilityManager.syncBoardPresencePowerMarkers();
         await this.delay(420);
       };
 
@@ -465,6 +470,7 @@ export class PhaseManager {
       eCard.data.faceUp = true;
       eCard.updateVisualMarkers();
     }
+    this.controller.abilityManager.syncBoardPresencePowerMarkers();
 
     if (hasCards && (pNeedsFlipAnim || eNeedsFlipAnim)) {
       this.refreshInterstitialCards("Cards are revealed!", 'flip', { leftGlow: false, rightGlow: false });
@@ -475,7 +481,9 @@ export class PhaseManager {
     if (pCard && eCard) {
       const pEffInitial = getCardEffectivePower(pCard, 'flip');
       const eEffInitial = getCardEffectivePower(eCard, 'flip');
-      if (pEffInitial === eEffInitial && !pCard.data.cannotBattleOrBeBattled && !eCard.data.cannotBattleOrBeBattled) {
+      const pNoBattle = pCard.data.cannotBattleOrBeBattled || (pCard.data.cannotBattleWhilePowerIs1 && pEffInitial === 1);
+      const eNoBattle = eCard.data.cannotBattleOrBeBattled || (eCard.data.cannotBattleWhilePowerIs1 && eEffInitial === 1);
+      if (pEffInitial === eEffInitial && !pNoBattle && !eNoBattle) {
         this.controller.addLog(`Tie Rule (Step A): ${pCard.data.name} and ${eCard.data.name} have equal effective Power (${pEffInitial}). Both are destroyed immediately before abilities!`);
         
         if (hasCards) {
@@ -493,7 +501,9 @@ export class PhaseManager {
         this.controller.playerBattlefield[idx] = null;
         this.controller.enemyBattlefield[idx] = null;
         this.controller.laneAbilityDestruction[idx] = null;
-        await this.controller.claimSeal(idx, Alignment.NEUTRAL);
+        if (!seal.champion) {
+          await this.controller.claimSeal(idx, Alignment.NEUTRAL);
+        }
         
         if (hasCards) {
           this.refreshInterstitialCards("Tie Rule resolved.", 'done', { leftDamageFlash: false, rightDamageFlash: false });
@@ -594,8 +604,8 @@ export class PhaseManager {
         }
       }
       
-      // Invulnerability
-      if (current.data.ability.toLowerCase().includes("invulnerability") || current.data.name === "Anakim The Wise" || current.data.name === "Anakim the Wise" || current.data.name === "Mammon" || current.data.name === "Ulfric Thorne" || current.data.name === "Umbarax") {
+      // Invulnerability (Flip only)
+      if (isFlipping && (current.data.ability.toLowerCase().includes("invulnerability") || current.data.name === "Anakim The Wise" || current.data.name === "Anakim the Wise" || current.data.name === "Mammon" || current.data.name === "Ulfric Thorne" || current.data.name === "Umbarax")) {
         current.data.isInvincible = true;
         this.controller.addLog(`${current.data.name} gains battle invulnerability this turn`);
       }
@@ -618,12 +628,12 @@ export class PhaseManager {
         }
       }
 
-      // Bogva: Flip — -1 Weakness on each enemy creature (no allocation)
-      if (current.data.name === "Bogva") {
+      // Bogva: Flip — -1 Weakness on each face-up enemy creature in play
+      if (current.data.name === "Bogva" && isFlipping) {
         const enemyCreatures = (!current.data.isEnemy
           ? [...this.controller.enemyBattlefield, ...this.controller.seals.map(s => s.champion).filter(c => c !== null && c!.data.isEnemy)]
           : [...this.controller.playerBattlefield, ...this.controller.seals.map(s => s.champion).filter(c => c !== null && !c!.data.isEnemy)]
-        ).filter(c => c !== null) as CardEntity[];
+        ).filter(c => c !== null && (c as CardEntity).data.faceUp) as CardEntity[];
         enemyCreatures.forEach(c => {
           if (!this.controller.abilityManager.isImmuneToAbilities(c, current)) {
             c.data.weaknessMarkers += 1;
@@ -650,7 +660,7 @@ export class PhaseManager {
       // after Step B (see below) so Activate passes do not re-stack markers on champions with hasActivate.
 
       // Cassiel Haggis (formerly Herald)
-      if (current.data.name === "Cassiel Haggis") {
+      if (current.data.name === "Cassiel Haggis" && isFlipping) {
         const deck = !current.data.isEnemy ? this.controller.playerDeck : this.controller.enemyDeck;
         if (deck.length > 0) {
           const topCard = deck[deck.length - 1];
@@ -664,7 +674,7 @@ export class PhaseManager {
       }
 
       // Oriel the Bold (formerly Thrones)
-      if (current.data.name === "Oriel the Bold" || current.data.name === "Oriel The bold") {
+      if ((current.data.name === "Oriel the Bold" || current.data.name === "Oriel The bold") && isFlipping) {
         const pAlign = this.controller.state.playerAlignment;
         const eAlign = pAlign === Alignment.LIGHT ? Alignment.DARK : Alignment.LIGHT;
         const targetAlign = !current.data.isEnemy ? pAlign : eAlign;
@@ -849,14 +859,20 @@ export class PhaseManager {
                 this.controller.zoomOut();
                 (this.controller as any).creatureTypeCallback = resolve;
               });
-          this.controller.updateState({ decisionContext: undefined, creatureTypeOptions: undefined });
+          this.controller.updateState({
+            currentPhase: Phase.RESOLUTION,
+            instructionText: '',
+            decisionContext: undefined,
+            creatureTypeOptions: undefined
+          });
           (this.controller as any).creatureTypeCallback = null;
           if (!chosenType) {
             this.controller.addLog(`${current.data.name} did not choose a creature type.`);
           } else {
             const isCreatureFaction = ['Vampyre', 'Lycan', 'Celestial', 'Daemon'].includes(chosenType);
             const toDestroy = allInPlay.filter(c =>
-              isCreatureFaction ? (c.data.type === 'Creature' && c.data.faction === chosenType) : c.data.type === chosenType
+              (isCreatureFaction ? (c.data.type === 'Creature' && c.data.faction === chosenType) : c.data.type === chosenType) &&
+              !this.controller.abilityManager.isImmuneToAbilities(c, current)
             );
             const killer = { cardName: current.data.name, cause: 'ability' as const };
             for (const card of toDestroy) {
@@ -938,10 +954,10 @@ export class PhaseManager {
       if (current.data.name === "Bogva") {
         await (this.controller.abilityManager as any).handleBogvaDestroyAction(current, current.data.isEnemy);
       }
-      if (current.data.hasGlobalAbility) {
+      if (current.data.hasGlobalAbility && isFlipping) {
         await this.controller.executeGlobalAbility(current);
       }
-      if (current.data.hasSealTargetAbility && isFlipping) {
+      if (current.data.hasSealTargetAbility && isFlipping && current.data.name !== "Oriel the Bold" && current.data.name !== "Oriel The bold") {
         await this.controller.handleSealTargetAbility(current, current.data.isEnemy);
       }
       // Re-evaluate board state for next ability step iteration
@@ -971,7 +987,9 @@ export class PhaseManager {
     if (pCard && eCard) {
       const pEff = getCardEffectivePower(pCard, 'flip');
       const eEff = getCardEffectivePower(eCard, 'flip');
-      if (pEff === eEff) {
+      const pNoBattle = pCard.data.cannotBattleOrBeBattled || (pCard.data.cannotBattleWhilePowerIs1 && pEff === 1);
+      const eNoBattle = eCard.data.cannotBattleOrBeBattled || (eCard.data.cannotBattleWhilePowerIs1 && eEff === 1);
+      if (pEff === eEff && !pNoBattle && !eNoBattle) {
         this.controller.addLog(`Tie Rule: ${pCard.data.name} and ${eCard.data.name} have equal effective Power (${pEff}). Both are destroyed immediately!`);
         
         if (hasCards) {
@@ -989,7 +1007,9 @@ export class PhaseManager {
         this.controller.playerBattlefield[idx] = null;
         this.controller.enemyBattlefield[idx] = null;
         this.controller.laneAbilityDestruction[idx] = null;
-        await this.controller.claimSeal(idx, Alignment.NEUTRAL);
+        if (!seal.champion) {
+          await this.controller.claimSeal(idx, Alignment.NEUTRAL);
+        }
         
         if (hasCards) {
           this.refreshInterstitialCards("Tie Rule resolved.", 'done', { leftDamageFlash: false, rightDamageFlash: false });
@@ -1051,10 +1071,9 @@ export class PhaseManager {
     eCard = this.controller.enemyBattlefield[idx];
 
     if (pStymied || eStymied) {
-      this.controller.addLog(`Seal ${idx + 1} remains Neutral due to Stymied combat.`);
-      await this.controller.claimSeal(idx, Alignment.NEUTRAL);
+      this.controller.addLog(`Seal ${idx + 1} influence unchanged due to Stymied combat.`);
       if (hasCards) {
-        this.refreshInterstitialCards(`Seal ${idx + 1} remains Neutral due to Stymied combat.`, 'done');
+        this.refreshInterstitialCards(`Seal ${idx + 1} influence unchanged due to Stymied combat.`, 'done');
         await this.delay(1500);
       }
     } else {
@@ -1119,7 +1138,12 @@ export class PhaseManager {
             (this.controller as any).nullifyCallback = resolve;
           });
           
-          this.controller.updateState({ decisionContext: undefined, decisionMessage: undefined });
+          this.controller.updateState({
+            currentPhase: Phase.RESOLUTION,
+            instructionText: '',
+            decisionContext: undefined,
+            decisionMessage: undefined
+          });
           
           if (choice === 'yes') {
             this.controller.addLog(`Player uses Coal from Limbo to block ${survivor.data.name}'s ascension!`);
@@ -1197,28 +1221,8 @@ export class PhaseManager {
       this.controller.addLog(`Valerius Nightshade nullifies the Flip ability of ${attacker.data.name}.`);
     }
 
-    // Valerius Nightshade Errata: Steals 1 Power from the opponent before combat damage is calculated.
-    if (attacker.data.name === "Valerius Nightshade" && !this.controller.abilityManager.isImmuneToAbilities(defender, attacker)) {
-      attacker.data.powerMarkers += 1;
-      defender.data.weaknessMarkers += 1;
-      attacker.updateVisualMarkers();
-      defender.updateVisualMarkers();
-      this.controller.addLog(`Valerius Nightshade steals 1 Power from ${defender.data.name} before combat.`);
-    }
-    if (defender.data.name === "Valerius Nightshade" && !this.controller.abilityManager.isImmuneToAbilities(attacker, defender)) {
-      defender.data.powerMarkers += 1;
-      attacker.data.weaknessMarkers += 1;
-      defender.updateVisualMarkers();
-      attacker.updateVisualMarkers();
-      this.controller.addLog(`Valerius Nightshade steals 1 Power from ${attacker.data.name} before combat.`);
-    }
-
-    // Recalculate effective power after any Valerius steal
-    aPow = getCardEffectivePower(attacker, 'battle', isAChamp);
-    dPow = getCardEffectivePower(defender, 'battle', isDChamp);
-
-    const elderAttacker = attacker.data.name === "Sulvian Vane";
-    const elderDefender = defender.data.name === "Sulvian Vane";
+    const elderAttacker = attacker.data.name === "Sulvian Vane" && !this.controller.abilityManager.isImmuneToAbilities(defender, attacker);
+    const elderDefender = defender.data.name === "Sulvian Vane" && !this.controller.abilityManager.isImmuneToAbilities(attacker, defender);
     const sendToDeckInstead = (loser: CardEntity) => {
       this.controller.abilityManager.returnCreatureToOwnerDeck(loser);
     };
@@ -1462,6 +1466,7 @@ export class PhaseManager {
         if (elderDefender) sendToDeckInstead(attacker);
         else this.controller.destroyCard(attacker, attacker.data.isEnemy, idx, false, { cardName: defender.data.name, cause: 'combat' });
       } else if (attacker.data.isInvincible) {
+        if (elderDefender) sendToDeckInstead(attacker);
         stymied = true;
       }
       if (!defender.data.isInvincible && !isDProtected) {
@@ -1469,6 +1474,7 @@ export class PhaseManager {
         if (elderAttacker) sendToDeckInstead(defender);
         else this.controller.destroyCard(defender, defender.data.isEnemy, idx, isAgainstChamp, { cardName: attacker.data.name, cause: 'combat' });
       } else if (defender.data.isInvincible) {
+        if (elderAttacker) sendToDeckInstead(defender);
         stymied = true;
       }
 
@@ -1483,6 +1489,10 @@ export class PhaseManager {
     // Fenris Lightfoot / Elowen Thornver: Any creature that does battle with this creature is destroyed at end of the round.
     const applyWildWolfMark = (wolf: CardEntity, other: CardEntity | null) => {
       if (!other) return;
+      if (this.controller.abilityManager.isImmuneToAbilities(other, wolf)) {
+        this.controller.addLog(`${other.data.name} is immune to ${wolf.data.name}'s end-of-round destruction.`);
+        return;
+      }
       // Only mark if the other creature is still in play after combat
       const inPlay =
         this.controller.playerBattlefield.includes(other) ||
@@ -1709,6 +1719,10 @@ export class PhaseManager {
         card.updateVisualMarkers();
         this.controller.addLog(`${card.data.name} gains a +2 Power Marker at the end of the round.`);
       }
+      if (card.data.isSuppressed) {
+        card.data.isSuppressed = false;
+        card.updateVisualMarkers();
+      }
     }
   }
 
@@ -1759,12 +1773,16 @@ export class PhaseManager {
       if (result === 'player') {
         body = winCondition === "Attrition" 
           ? "Victory by Attrition: Opponent has run out of cards to draw."
-          : "Victory in Sudden Death!";
+          : winCondition === "Sudden Death"
+          ? "Victory in Sudden Death!"
+          : `Victory: ${winCondition || 'Special Win Condition'}!`;
         this.controller.addLog(`GAME OVER: Player Victory (${winCondition})`);
       } else if (result === 'enemy') {
         body = winCondition === "Attrition"
           ? "Loss by Attrition: You have run out of cards to draw."
-          : "Loss in Sudden Death.";
+          : winCondition === "Sudden Death"
+          ? "Loss in Sudden Death."
+          : `Defeat: ${winCondition || 'Special Win Condition'}.`;
         this.controller.addLog(`GAME OVER: Enemy Victory (${winCondition})`);
       } else {
         body = "Draw by Attrition: Both sides ran out of cards to draw.";

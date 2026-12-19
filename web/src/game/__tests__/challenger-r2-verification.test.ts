@@ -65,23 +65,32 @@ describe('Challenger 2 (Round 2) — Empirical Verification Suite', () => {
       expect(harness.controller.enemyGraveyard).toContain(alaric);
     });
 
-    it('Lord Alaric Flip returns championing Bella from Seal to player deck', () => {
+    it('Championing Avatar Bella is immune to Creature Lord Alaric, while battlefield Bella is returned', () => {
       const alaric = createCard('Lord Alaric', true);
-      const bella = createCard('Bella', false);
+      const bellaChamp = createCard('Bella', false);
+      const bellaBf = createCard('Bella', false);
 
       ScenarioBuilder.create(harness)
         .withEnemyCard(0, alaric)
-        .withSeal(1, { alignment: Alignment.LIGHT, champion: bella })
+        .withSeal(1, { alignment: Alignment.LIGHT, champion: bellaChamp })
+        .withPlayerCard(2, bellaBf)
         .withPlayerDeck([])
         .build();
 
-      harness.abilityManager.applyAbilityEffect(bella, {
+      harness.abilityManager.applyAbilityEffect(bellaChamp, {
         source: alaric,
         effect: 'return',
-        targetType: 'champion'
+        targetType: 'creature'
       });
+      expect(harness.controller.seals[1].champion).toBe(bellaChamp);
+      expect(harness.controller.playerDeck.length).toBe(0);
 
-      expect(harness.controller.seals[1].champion).toBeNull();
+      harness.abilityManager.applyAbilityEffect(bellaBf, {
+        source: alaric,
+        effect: 'return',
+        targetType: 'creature'
+      });
+      expect(harness.controller.playerBattlefield[2]).toBeNull();
       expect(harness.controller.playerDeck.length).toBe(1);
       expect(harness.controller.playerDeck[0].name).toBe('Bella Winterfang');
     });
@@ -355,10 +364,10 @@ describe('Challenger 2 (Round 2) — Empirical Verification Suite', () => {
 
       await harness.phaseManager.resolveSeal(0);
 
-      // Both cards survive combat because combat was skipped/stymied
+      // Both cards survive combat because combat was skipped/stymied; existing Seal alignment stays intact
       expect(harness.controller.playerBattlefield[0]).toBe(oriel);
       expect(harness.controller.enemyBattlefield[0]).toBe(enemy);
-      expect(harness.controller.seals[0].alignment).toBe(Alignment.NEUTRAL);
+      expect(harness.controller.seals[0].alignment).toBe(Alignment.LIGHT);
     });
 
     it('allows combat when Oriel effective power is boosted above 1', async () => {
